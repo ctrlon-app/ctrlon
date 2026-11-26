@@ -96,7 +96,7 @@ export default function DatenschutzPage() {
           Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16),
           Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18),
           Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Wende dich
-          dafür an ctrlonapp@gmail.com. Außerdem hast du das Recht, dich bei
+          dafür an hello@ctrlon.app. Außerdem hast du das Recht, dich bei
           einer Datenschutzaufsichtsbehörde zu beschweren.
         </p>
       </section>
