@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Datenschutzerklärung – CTRLON",
+  title: "Datenschutzerklärung – CTRLON LABS",
 };
 
 export default function DatenschutzPage() {
@@ -18,9 +18,9 @@ export default function DatenschutzPage() {
       <section className="mt-8 space-y-2">
         <h2 className="text-lg font-medium text-white">1. Verantwortlicher</h2>
         <p>
-          [VOR- UND NACHNAME], [STRASSE HAUSNUMMER, PLZ ORT], Deutschland
+          ctrlonapp labs, lostinspace, Deutschland
           <br />
-          E-Mail: ctrlonapp@gmail.com
+          E-Mail: hello@ctrlon.app
         </p>
       </section>
 
@@ -50,12 +50,12 @@ export default function DatenschutzPage() {
           von CTRLON zu informieren. Rechtsgrundlage ist deine Einwilligung
           nach Art. 6 Abs. 1 lit. a DSGVO, die du durch das Absenden des
           Formulars erteilst. Du kannst sie jederzeit mit Wirkung für die
-          Zukunft widerrufen, etwa per E-Mail an ctrlonapp@gmail.com.
+          Zukunft widerrufen, etwa per E-Mail an hello@ctrlon.app.
         </p>
         <p>
           Wir speichern die Daten, bis du die Einwilligung widerrufst oder der
           Zweck entfällt, spätestens jedoch 24 Monate nach dem Eintrag, sofern
-          CTRLON bis dahin nicht gestartet ist.
+          CTRLON LABS bis dahin nicht gestartet ist.
         </p>
       </section>
 
