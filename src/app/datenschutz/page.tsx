@@ -1,83 +1,113 @@
-import WaitlistForm from "@/components/WaitlistForm";
+import Link from "next/link";
 
-const features = [
-  {
-    title: "KI-Modelle",
-    text: "CTRLON wählt für jede Aufgabe das passende Modell, statt dich an einen Anbieter zu binden.",
-  },
-  {
-    title: "Agenten",
-    text: "Agenten erledigen mehrstufige Aufgaben und fragen bei kritischen Schritten bei dir nach.",
-  },
-  {
-    title: "Wissen",
-    text: "Deine Dokumente und Daten bleiben unter deiner Kontrolle und werden gezielt genutzt.",
-  },
-  {
-    title: "Workflows",
-    text: "Wiederkehrende Abläufe automatisierst du einmal und behältst jederzeit den Überblick.",
-  },
-];
+export const metadata = {
+  title: "Datenschutzerklärung – CTRLON",
+};
 
-const steps = [
-  "Du nennst CTRLON ein Ziel.",
-  "CTRLON plant die Schritte und wählt passende Modelle und Tools.",
-  "Bei kritischen Schritten fragt CTRLON bei dir nach.",
-  "Du erhältst ein nachvollziehbares Ergebnis samt Protokoll.",
-];
-
-export default function Home() {
+export default function DatenschutzPage() {
   return (
-    <main className="min-h-screen bg-[#070a12] text-white">
-      <section className="mx-auto max-w-3xl px-6 pt-24 pb-16 text-center">
-        <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-cyan-300">
-          CTRLON
+    <main className="mx-auto max-w-2xl px-6 py-16 text-neutral-200">
+      <Link href="/" className="text-sm text-neutral-400 hover:text-white">
+        ← Zurück
+      </Link>
+
+      <h1 className="mt-6 text-3xl font-semibold text-white">
+        Datenschutzerklärung
+      </h1>
+
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">1. Verantwortlicher</h2>
+        <p>
+          [VOR- UND NACHNAME], [STRASSE HAUSNUMMER, PLZ ORT], Deutschland
+          <br />
+          E-Mail: ctrlonapp@gmail.com
         </p>
-        <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
-          Übernimm die Kontrolle über deine KI.
-        </h1>
-        <p className="mt-6 text-lg text-white/70">
-          CTRLON bündelt Modelle, Agenten, Wissen und Workflows an einem Ort,
-          transparent, nachvollziehbar und unter deiner Kontrolle.
+      </section>
+
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">
+          2. Hosting und Server-Logfiles
+        </h2>
+        <p>
+          Diese Website wird bei Vercel Inc., 440 N Barranca Ave #4133, Covina,
+          CA 91723, USA, gehostet. Beim Aufruf werden technisch notwendige Daten
+          verarbeitet, zum Beispiel IP-Adresse, Datum und Uhrzeit, aufgerufene
+          Seite und Browsertyp. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO
+          (berechtigtes Interesse an einem sicheren und stabilen Betrieb). Mit
+          Vercel besteht ein Vertrag zur Auftragsverarbeitung nach Art. 28
+          DSGVO. Eine Übermittlung in die USA stützt sich auf geeignete
+          Garantien, insbesondere Standardvertragsklauseln beziehungsweise das
+          EU-US Data Privacy Framework.
         </p>
-        <a
-          href="#warteliste"
-          className="mt-8 inline-block rounded-lg bg-cyan-400 px-6 py-3 font-semibold text-black"
-        >
-          Early Access sichern
-        </a>
       </section>
 
-      <section className="mx-auto grid max-w-4xl gap-4 px-6 pb-16 sm:grid-cols-2">
-        {features.map((f) => (
-          <div
-            key={f.title}
-            className="rounded-xl border border-white/10 bg-white/5 p-6"
-          >
-            <h2 className="text-lg font-semibold">{f.title}</h2>
-            <p className="mt-2 text-white/70">{f.text}</p>
-          </div>
-        ))}
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">3. Warteliste</h2>
+        <p>
+          Wenn du dich für die Warteliste einträgst, speichern wir deine
+          E-Mail-Adresse sowie deine freiwilligen Angaben (Name, geplante
+          Nutzung, Interessen). Wir nutzen diese Daten, um dich über den Start
+          von CTRLON zu informieren. Rechtsgrundlage ist deine Einwilligung
+          nach Art. 6 Abs. 1 lit. a DSGVO, die du durch das Absenden des
+          Formulars erteilst. Du kannst sie jederzeit mit Wirkung für die
+          Zukunft widerrufen, etwa per E-Mail an ctrlonapp@gmail.com.
+        </p>
+        <p>
+          Wir speichern die Daten, bis du die Einwilligung widerrufst oder der
+          Zweck entfällt, spätestens jedoch 24 Monate nach dem Eintrag, sofern
+          CTRLON bis dahin nicht gestartet ist.
+        </p>
       </section>
 
-      <section className="mx-auto max-w-2xl px-6 pb-20">
-        <h2 className="mb-6 text-2xl font-bold">So funktioniert es</h2>
-        <ol className="list-decimal space-y-3 pl-6 text-white/80">
-          {steps.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">
+          4. Datenbank (Supabase)
+        </h2>
+        <p>
+          Die Wartelisten-Daten werden in einer Datenbank von Supabase Inc.
+          gespeichert. Mit Supabase besteht ein Vertrag zur
+          Auftragsverarbeitung nach Art. 28 DSGVO. Bei einer Übermittlung in
+          Drittländer stützen wir uns auf Standardvertragsklauseln.
+        </p>
       </section>
 
-      <section id="warteliste" className="mx-auto max-w-xl px-6 pb-24">
-        <WaitlistForm />
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">5. Domain und DNS</h2>
+        <p>
+          Die Domain wird über IONOS SE, Elgendorfer Str. 57, 56410 Montabaur,
+          verwaltet. Dabei werden DNS-Anfragen zur Auflösung der Domain
+          verarbeitet.
+        </p>
       </section>
 
-      <footer className="border-t border-white/10 py-8 text-center text-sm text-white/50">
-        © 2026 CTRLON ·{" "}
-        <a href="/impressum" className="underline">Impressum</a> ·{" "}
-        <a href="/datenschutz" className="underline">Datenschutz</a>
-      </footer>
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">
+          6. Cookies und Tracking
+        </h2>
+        <p>
+          Wir setzen keine Cookies zu Analyse- oder Werbezwecken ein und
+          verwenden keine Tracking-Dienste.
+        </p>
+      </section>
+
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">7. Deine Rechte</h2>
+        <p>
+          Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16),
+          Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18),
+          Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Wende dich
+          dafür an ctrlonapp@gmail.com. Außerdem hast du das Recht, dich bei
+          einer Datenschutzaufsichtsbehörde zu beschweren.
+        </p>
+      </section>
+
+      <section className="mt-8 space-y-2">
+        <h2 className="text-lg font-medium text-white">8. Aktualität</h2>
+        <p>
+          Wir passen diese Erklärung an, wenn sich unsere Angebote oder die
+          Rechtslage ändern.
+        </p>
+      </section>
     </main>
   );
 }
