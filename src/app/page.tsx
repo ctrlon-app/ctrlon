@@ -70,9 +70,9 @@ const gradientText =
 export default function Home() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#0B0820] text-white">
-      <div className="pointer-events-none absolute left-1/2 top-0 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-violet-600/30 blur-[140px]" />
-      <div className="pointer-events-none absolute right-[-200px] top-[900px] h-[500px] w-[500px] rounded-full bg-fuchsia-600/15 blur-[140px]" />
-      <div className="pointer-events-none absolute left-[-200px] top-[1500px] h-[500px] w-[500px] rounded-full bg-indigo-600/20 blur-[140px]" />
+      <div className="pointer-events-none absolute left-1/2 top-0 h-[650px] w-[1000px] -translate-x-1/2 rounded-full bg-violet-600/40 blur-[140px]" />
+      <div className="pointer-events-none absolute right-[-200px] top-[900px] h-[700px] w-[700px] rounded-full bg-fuchsia-600/35 blur-[140px]" />
+      <div className="pointer-events-none absolute left-[-200px] top-[1500px] h-[700px] w-[700px] rounded-full bg-indigo-600/40 blur-[140px]" />
 
       <section className="relative mx-auto max-w-3xl px-6 pt-12 pb-20 text-center">
         <Image
