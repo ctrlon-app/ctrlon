@@ -4,7 +4,7 @@ export default function WorkspaceLogo() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed right-8 top-8 z-20 hidden w-[clamp(150px,13vw,205px)] xl:block"
+      className="pointer-events-none fixed right-4 top-4 z-20 w-[clamp(112px,12vw,180px)] sm:right-6 sm:top-6"
     >
       <Image
         src="/ctrlon-mark.png"
