@@ -24,6 +24,7 @@ async function WorkspaceContent() {
     { href: "/app/missions", number: "01", name: "Mission Studio", detail: "Ziele definieren, Missionen starten und Ergebnisse nachverfolgen.", status: "Core" },
     { href: "/app/agents", number: "02", name: "Agentenverwaltung", detail: "Spezialisierte Rollen und Fähigkeiten organisieren.", status: "Registry" },
     { href: "/app/workflows", number: "03", name: "Workflow Studio", detail: "Wiederverwendbare Abläufe anlegen und verwalten.", status: "Builder" },
+    { href: "/app/plugins", number: "04", name: "Plugin Studio", detail: "Externe Dienste und Fähigkeiten zentral registrieren.", status: "New" },
   ];
 
   return <main className="min-h-screen bg-[#0B0820] px-5 py-8 text-white md:px-8">
@@ -37,7 +38,7 @@ async function WorkspaceContent() {
         <h1 className="mt-4 text-4xl font-bold md:text-5xl">Deine Kommandozentrale.</h1>
         <p className="mt-4 max-w-2xl leading-relaxed text-violet-100/60">Ein Ziel. Der passende Lösungsweg. Ein überprüfbares Ergebnis.</p>
       </section>
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {modules.map((module) => <Link key={module.href} href={module.href} className="group rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6 transition hover:border-violet-300/40 hover:bg-[#151033]">
           <div className="flex items-center justify-between"><span className="text-xs tracking-[0.2em] text-violet-300/60">{module.number}</span><span className="rounded-full border border-violet-300/20 px-3 py-1 text-[11px] text-violet-200">{module.status}</span></div>
           <h2 className="mt-8 text-xl font-semibold group-hover:text-violet-200">{module.name}</h2>
@@ -51,7 +52,7 @@ async function WorkspaceContent() {
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {["Understand","Strategize","Orchestrate","Adapt","Verify"].map((step,index)=><div key={step} className="rounded-xl bg-[#090619] p-4"><span className="text-xs text-violet-300/60">0{index+1}</span><p className="mt-2 font-semibold">{step}</p></div>)}
         </div>
-        <p className="mt-5 text-sm leading-relaxed text-violet-100/50">Missionen, Agenten und Workflow-Definitionen werden jetzt persistent gespeichert. Automatische Modellwahl, Agentenaufrufe und echte Workflow-Ausführung folgen als nächster technischer Ausbau.</p>
+        <p className="mt-5 text-sm leading-relaxed text-violet-100/50">Missionen, Agenten, Workflows und Plugin-Registrierungen werden persistent gespeichert. Automatische Ausführung und adaptive Auswahl folgen nach Aufbau der Connector-Adapter und serverseitigen Freigabeprüfung.</p>
       </section>
     </div>
   </main>;
