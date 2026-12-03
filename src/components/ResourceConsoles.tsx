@@ -52,7 +52,7 @@ export function AgentConsole() {
   }
 
   return <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-    <form onSubmit={submit} className="h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
+    <form onSubmit={submit} className="ctrlon-surface h-fit rounded-2xl p-6">
       <h2 className="text-xl font-semibold">Agent registrieren</h2>
       <label className="mt-5 block text-sm text-violet-100/80">Name</label>
       <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white" placeholder="z. B. Research Agent" />
@@ -68,7 +68,7 @@ export function AgentConsole() {
       <button disabled={busy} className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white disabled:opacity-60">{busy ? "Speichert …" : "Agent speichern"}</button>
     </form>
     <section><h2 className="text-xl font-semibold">Agentenregister</h2><p className="mt-2 text-sm text-violet-100/50">Eigene Agenten und ihre Rollen. Ausführung und Modellzuweisung folgen als separater Schritt.</p>
-      <div className="mt-5 space-y-3">{items.length === 0 ? <div className="rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Agenten registriert.</div> : items.map((item) => <article key={item.id} className="rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.name}</h3><span className="text-xs text-violet-300">{item.role}</span></div><p className="mt-2 text-sm text-violet-100/60">{item.description || "Keine Beschreibung hinterlegt."}</p><p className="mt-3 text-xs text-violet-100/40">{item.capabilities.join(" · ") || "Keine Fähigkeiten hinterlegt"}</p></article>)}</div>
+      <div className="mt-5 space-y-3">{items.length === 0 ? <div className="rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Agenten registriert.</div> : items.map((item) => <article key={item.id} className="ctrlon-surface rounded-2xl p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.name}</h3><span className="text-xs text-violet-300">{item.role}</span></div><p className="mt-2 text-sm text-violet-100/60">{item.description || "Keine Beschreibung hinterlegt."}</p><p className="mt-3 text-xs text-violet-100/40">{item.capabilities.join(" · ") || "Keine Fähigkeiten hinterlegt"}</p></article>)}</div>
     </section>
   </div>;
 }

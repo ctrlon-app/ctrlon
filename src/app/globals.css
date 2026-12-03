@@ -52,6 +52,23 @@ body::before {
   opacity: .025;
   filter: saturate(1.2);
 }
+body::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 28%, rgba(139, 92, 246, .12), transparent 34%),
+    radial-gradient(ellipse at 82% 62%, rgba(217, 70, 239, .09), transparent 32%),
+    radial-gradient(ellipse at 52% 100%, rgba(99, 102, 241, .08), transparent 38%);
+  filter: blur(28px);
+  animation: ctrlon-ambient 16s ease-in-out infinite alternate;
+}
+@keyframes ctrlon-ambient {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1); opacity: .65; }
+  to { transform: translate3d(1.5%, 1%, 0) scale(1.04); opacity: 1; }
+}
 body > * { position: relative; z-index: 1; }
 ::selection { color: white; background: rgba(139, 92, 246, .55); }
 
@@ -65,7 +82,7 @@ p.uppercase, span.uppercase, div.uppercase {
   letter-spacing: .12em;
 }
 .font-mono { font-family: var(--font-jetbrains-mono), monospace; }
-main { background-color: transparent; }
+main { background-color: transparent !important; }
 
 a[href], button, [role="button"], summary {
   -webkit-tap-highlight-color: transparent;
@@ -90,6 +107,23 @@ button:hover:not(:disabled), [role="button"]:hover { box-shadow: var(--glow); }
 button:active:not(:disabled), [role="button"]:active {
   transform: translateY(1px) scale(.99);
   box-shadow: var(--glow-strong);
+}
+
+/* Consistent illuminated panels across the Control Center and every studio subpage. */
+.ctrlon-surface {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(167, 139, 250, .28);
+  background: linear-gradient(145deg, rgba(20, 13, 43, .90), rgba(11, 7, 27, .88));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 0 18px rgba(139,92,246,.16), 0 12px 36px rgba(0,0,0,.18);
+  transition: border-color .25s ease, box-shadow .3s ease, transform .3s ease;
+}
+.ctrlon-surface:hover {
+  border-color: rgba(196,181,253,.62);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 0 0 1px rgba(196,181,253,.12), 0 0 22px rgba(139,92,246,.32), 0 0 48px rgba(217,70,239,.13), 0 14px 36px rgba(0,0,0,.24);
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after { animation: none; }
 }
 
 /* Control Center: illuminated edge, restrained inner light and a deeper outer halo. */
