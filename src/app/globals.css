@@ -87,6 +87,11 @@ a[href]:hover, button:hover:not(:disabled), [role="button"]:hover {
   text-shadow: 0 0 14px rgba(196, 181, 253, .3);
 }
 
+a[href][class*="rounded-2xl"]:hover, a[href][class*="rounded-xl"]:hover {
+  box-shadow: var(--glow);
+  border-color: rgba(196, 181, 253, .55);
+}
+
 button:hover:not(:disabled), [role="button"]:hover {
   box-shadow: var(--glow);
 }
