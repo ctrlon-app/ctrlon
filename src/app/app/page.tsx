@@ -1,0 +1,62 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import SignOutButton from "@/components/SignOutButton";
+
+export const metadata = {
+  title: "Workspace | CTRLON",
+  description: "Dein CTRLON-Arbeitsbereich.",
+};
+
+function WorkspaceLoading() {
+  return <main className="min-h-screen bg-[#0B0820] px-6 py-10 text-white"><div className="mx-auto max-w-6xl"><p className="text-violet-300/70">CTRLON WORKSPACE</p><p className="mt-8 text-violet-100/60">Deine Sitzung wird geladen …</p></div></main>;
+}
+
+async function WorkspaceContent() {
+  await connection();
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) redirect("/anmelden");
+
+  const modules = [
+    { href: "/app/missions", number: "01", name: "Mission Studio", detail: "Ziele definieren, Missionen starten und Ergebnisse nachverfolgen.", status: "Core" },
+    { href: "/app/agents", number: "02", name: "Agentenverwaltung", detail: "Spezialisierte Rollen und Fähigkeiten organisieren.", status: "Registry" },
+    { href: "/app/workflows", number: "03", name: "Workflow Studio", detail: "Wiederverwendbare Abläufe anlegen und verwalten.", status: "Builder" },
+  ];
+
+  return <main className="min-h-screen bg-[#0B0820] px-5 py-8 text-white md:px-8">
+    <div className="mx-auto max-w-6xl">
+      <header className="flex items-center justify-between border-b border-violet-300/15 pb-6">
+        <Link href="/" className="text-2xl font-bold tracking-[0.2em]">CTRLON</Link>
+        <div className="flex items-center gap-4"><span className="hidden text-sm text-violet-100/50 sm:inline">{user.email}</span><SignOutButton /></div>
+      </header>
+      <section className="py-12 md:py-16">
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-violet-300/70">THE INTELLIGENCE BEHIND EVERY OUTCOME</p>
+        <h1 className="mt-4 text-4xl font-bold md:text-5xl">Deine Kommandozentrale.</h1>
+        <p className="mt-4 max-w-2xl leading-relaxed text-violet-100/60">Ein Ziel. Der passende Lösungsweg. Ein überprüfbares Ergebnis.</p>
+      </section>
+      <section className="grid gap-4 md:grid-cols-3">
+        {modules.map((module) => <Link key={module.href} href={module.href} className="group rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6 transition hover:border-violet-300/40 hover:bg-[#151033]">
+          <div className="flex items-center justify-between"><span className="text-xs tracking-[0.2em] text-violet-300/60">{module.number}</span><span className="rounded-full border border-violet-300/20 px-3 py-1 text-[11px] text-violet-200">{module.status}</span></div>
+          <h2 className="mt-8 text-xl font-semibold group-hover:text-violet-200">{module.name}</h2>
+          <p className="mt-3 min-h-12 text-sm leading-relaxed text-violet-100/55">{module.detail}</p>
+          <p className="mt-6 text-sm font-medium text-violet-300">Öffnen <span aria-hidden="true">→</span></p>
+        </Link>)}
+      </section>
+      <section className="mt-8 rounded-2xl border border-violet-300/15 bg-[#0F0A26]/70 p-6 md:p-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">MISSION ENGINE</p>
+        <h2 className="mt-3 text-2xl font-semibold">Der Missionszyklus</h2>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {["Understand","Strategize","Orchestrate","Adapt","Verify"].map((step,index)=><div key={step} className="rounded-xl bg-[#090619] p-4"><span className="text-xs text-violet-300/60">0{index+1}</span><p className="mt-2 font-semibold">{step}</p></div>)}
+        </div>
+        <p className="mt-5 text-sm leading-relaxed text-violet-100/50">Missionen, Agenten und Workflow-Definitionen werden jetzt persistent gespeichert. Automatische Modellwahl, Agentenaufrufe und echte Workflow-Ausführung folgen als nächster technischer Ausbau.</p>
+      </section>
+    </div>
+  </main>;
+}
+
+export default function AppHomePage() {
+  return <Suspense fallback={<WorkspaceLoading />}><WorkspaceContent /></Suspense>;
+}
