@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -5,7 +7,8 @@ import MissionConsole from "@/components/MissionConsole";
 
 export const metadata = { title: "Mission Studio | CTRLON" };
 
-export default async function MissionsPage() {
+async function MissionsContent() {
+  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/anmelden?next=/app/missions");
@@ -20,4 +23,8 @@ export default async function MissionsPage() {
       <div className="mt-8"><MissionConsole /></div>
     </div>
   </main>;
+}
+
+export default function MissionsPage() {
+  return <Suspense fallback={<main className="min-h-screen bg-[#0B0820] p-8 text-white">Mission Studio wird geladen …</main>}><MissionsContent /></Suspense>;
 }
