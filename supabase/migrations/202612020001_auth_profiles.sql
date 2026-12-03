@@ -1,6 +1,9 @@
 -- CTRLON: Benutzerprofile für Supabase Auth
 -- Diese Migration ergänzt die Authentifizierung und verändert public.waitlist nicht.
 
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text,
@@ -26,7 +29,7 @@ create policy "Users can update their own profile"
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
 
-create or replace function public.handle_new_user()
+create or replace function private.handle_new_user()
 returns trigger
 language plpgsql
 security definer
@@ -45,12 +48,14 @@ begin
 end;
 $$;
 
+revoke all on function private.handle_new_user() from public, anon, authenticated;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute procedure public.handle_new_user();
+  for each row execute procedure private.handle_new_user();
 
-create or replace function public.set_updated_at()
+create or replace function private.set_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
@@ -61,9 +66,11 @@ begin
 end;
 $$;
 
+revoke all on function private.set_updated_at() from public, anon, authenticated;
+
 drop trigger if exists profiles_set_updated_at on public.profiles;
 create trigger profiles_set_updated_at
   before update on public.profiles
-  for each row execute procedure public.set_updated_at();
+  for each row execute procedure private.set_updated_at();
 
 grant select, update on public.profiles to authenticated;
