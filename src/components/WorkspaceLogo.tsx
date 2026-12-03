@@ -2,7 +2,7 @@ export default function WorkspaceLogo() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed right-5 top-5 z-[100] block w-[clamp(112px,12vw,180px)] sm:right-6 sm:top-6"
+      className="pointer-events-none absolute right-8 top-8 z-20 block w-[clamp(112px,14vw,180px)]"
     >
       <img
         src="/ctrlon-mark.png"
