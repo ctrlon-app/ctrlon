@@ -52,7 +52,7 @@ export function AgentConsole() {
   }
 
   return <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-    <form onSubmit={submit} className="h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
+    <form onSubmit={submit} className="ctrlon-panel h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
       <h2 className="text-xl font-semibold">Agent registrieren</h2>
       <label className="mt-5 block text-sm text-violet-100/80">Name</label>
       <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white" placeholder="z. B. Research Agent" />
@@ -68,7 +68,7 @@ export function AgentConsole() {
       <button disabled={busy} className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white disabled:opacity-60">{busy ? "Speichert …" : "Agent speichern"}</button>
     </form>
     <section><h2 className="text-xl font-semibold">Agentenregister</h2><p className="mt-2 text-sm text-violet-100/50">Eigene Agenten und ihre Rollen. Ausführung und Modellzuweisung folgen als separater Schritt.</p>
-      <div className="mt-5 space-y-3">{items.length === 0 ? <div className="rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Agenten registriert.</div> : items.map((item) => <article key={item.id} className="rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.name}</h3><span className="text-xs text-violet-300">{item.role}</span></div><p className="mt-2 text-sm text-violet-100/60">{item.description || "Keine Beschreibung hinterlegt."}</p><p className="mt-3 text-xs text-violet-100/40">{item.capabilities.join(" · ") || "Keine Fähigkeiten hinterlegt"}</p></article>)}</div>
+      <div className="mt-5 space-y-3">{items.length === 0 ? <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Agenten registriert.</div> : items.map((item) => <article key={item.id} className="ctrlon-panel rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.name}</h3><span className="text-xs text-violet-300">{item.role}</span></div><p className="mt-2 text-sm text-violet-100/60">{item.description || "Keine Beschreibung hinterlegt."}</p><p className="mt-3 text-xs text-violet-100/40">{item.capabilities.join(" · ") || "Keine Fähigkeiten hinterlegt"}</p></article>)}</div>
     </section>
   </div>;
 }
@@ -114,13 +114,13 @@ export function WorkflowConsole() {
     finally { setBusy(false); }
   }
   return <div className="grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-    <form onSubmit={submit} className="h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6"><h2 className="text-xl font-semibold">Workflow anlegen</h2>
+    <form onSubmit={submit} className="ctrlon-panel h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6"><h2 className="text-xl font-semibold">Workflow anlegen</h2>
       <label className="mt-5 block text-sm text-violet-100/80">Name</label><input required maxLength={140} value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white" placeholder="z. B. Wöchentlicher Marktbericht" />
       <label className="mt-4 block text-sm text-violet-100/80">Beschreibung</label><textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white" placeholder="Welchen wiederkehrenden Ablauf soll der Workflow abbilden?" />
       {message && <p role="status" className="mt-4 text-sm text-violet-200">{message}</p>}<button disabled={busy} className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white disabled:opacity-60">{busy ? "Speichert …" : "Workflow speichern"}</button>
     </form>
     <section><h2 className="text-xl font-semibold">Workflow-Bibliothek</h2><p className="mt-2 text-sm text-violet-100/50">Versionierte Workflow-Definitionen. Die Ausführungsengine und Trigger werden anschließend angebunden.</p>
-      <div className="mt-5 space-y-3">{items.length === 0 ? <div className="rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Workflows gespeichert.</div> : items.map((item) => <article key={item.id} className="rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.name}</h3><span className="text-xs text-violet-300">{item.status}</span></div><p className="mt-2 text-sm text-violet-100/60">{item.description || "Keine Beschreibung hinterlegt."}</p><p className="mt-3 text-xs text-violet-100/40">Version {item.definition.version ?? 1} · {item.definition.steps?.length ?? 0} Schritte</p></article>)}</div>
+      <div className="mt-5 space-y-3">{items.length === 0 ? <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Workflows gespeichert.</div> : items.map((item) => <article key={item.id} className="ctrlon-panel rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{item.name}</h3><span className="text-xs text-violet-300">{item.status}</span></div><p className="mt-2 text-sm text-violet-100/60">{item.description || "Keine Beschreibung hinterlegt."}</p><p className="mt-3 text-xs text-violet-100/40">Version {item.definition.version ?? 1} · {item.definition.steps?.length ?? 0} Schritte</p></article>)}</div>
     </section>
   </div>;
 }
