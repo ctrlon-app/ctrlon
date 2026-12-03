@@ -104,8 +104,8 @@ button:active:not(:disabled), [role="button"]:active {
     inset 0 1px 0 rgba(255, 255, 255, .10),
     inset 0 0 30px rgba(139, 92, 246, .10),
     0 0 0 1px rgba(196, 181, 253, .10),
-    0 0 22px rgba(139, 92, 246, .26),
-    0 0 48px rgba(168, 85, 247, .12),
+    0 0 28px rgba(139, 92, 246, .40),
+    0 0 62px rgba(168, 85, 247, .22),
     0 12px 36px rgba(0, 0, 0, .24);
   translate: 0 0;
   animation: ctrlon-float 7s ease-in-out infinite;
@@ -129,8 +129,8 @@ button:active:not(:disabled), [role="button"]:active {
     inset 0 1px 0 rgba(255, 255, 255, .13),
     inset 0 0 30px rgba(139, 92, 246, .13),
     0 0 0 1px rgba(221, 214, 254, .30),
-    0 0 30px rgba(139, 92, 246, .58),
-    0 0 72px rgba(168, 85, 247, .30),
+    0 0 36px rgba(139, 92, 246, .76),
+    0 0 88px rgba(168, 85, 247, .42),
     0 18px 44px rgba(0, 0, 0, .34);
   transform: translateY(-4px) scale(1.006);
 }
