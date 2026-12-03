@@ -74,6 +74,14 @@ export default function Home() {
       <div className="pointer-events-none absolute right-[-200px] top-[900px] h-[700px] w-[700px] rounded-full bg-fuchsia-600/35 blur-[140px]" />
       <div className="pointer-events-none absolute left-[-200px] top-[1500px] h-[700px] w-[700px] rounded-full bg-indigo-600/40 blur-[140px]" />
 
+      <nav className="relative z-10 mx-auto flex max-w-5xl justify-end px-6 pt-6">
+        <a
+          href="/anmelden"
+          className="rounded-xl border border-violet-300/25 px-5 py-2 text-sm font-semibold text-violet-100 transition hover:border-violet-300/60 hover:bg-violet-500/10"
+        >
+          Anmelden
+        </a>
+      </nav>
       <section className="relative mx-auto max-w-3xl px-6 pt-12 pb-20 text-center">
         <Image
           src="/logo.png"
