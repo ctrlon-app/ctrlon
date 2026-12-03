@@ -79,7 +79,7 @@ export default function MissionConsole() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <form onSubmit={submit} className="h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
+      <form onSubmit={submit} className="ctrlon-panel h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">Neue Mission</p>
         <h2 className="mt-2 text-xl font-semibold">Was soll CTRLON erreichen?</h2>
         <label className="mt-6 block text-sm text-violet-100/80">Titel</label>
@@ -113,9 +113,9 @@ export default function MissionConsole() {
         </div>
         <div className="mt-5 space-y-3">
           {missions.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Mission angelegt. Starte links mit einem konkreten Ziel.</div>
+            <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Mission angelegt. Starte links mit einem konkreten Ziel.</div>
           ) : missions.map((mission) => (
-            <article key={mission.id} className="rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5">
+            <article key={mission.id} className="ctrlon-panel rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">{mission.title}</h3>
                 <span className="rounded-full border border-violet-300/20 px-3 py-1 text-xs text-violet-200">{statusLabel[mission.status] ?? mission.status}</span>
