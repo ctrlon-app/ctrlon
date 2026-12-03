@@ -1,26 +1,171 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --background: #080612;
+  --foreground: #f7f3ff;
+  --surface: #100b20;
+  --surface-raised: #17102d;
+  --surface-soft: #1d1438;
+  --line: rgba(190, 160, 255, .22);
+  --line-strong: rgba(190, 160, 255, .48);
+  --violet: #8b5cf6;
+  --violet-bright: #b9a2ff;
+  --magenta: #d946ef;
+  --glow-soft: 0 0 12px rgba(139, 92, 246, .22), 0 0 28px rgba(139, 92, 246, .10);
+  --glow: 0 0 0 1px rgba(196, 181, 253, .22), 0 0 18px rgba(139, 92, 246, .42), 0 0 42px rgba(168, 85, 247, .20);
+  --glow-strong: 0 0 0 1px rgba(221, 214, 254, .55), 0 0 22px rgba(139, 92, 246, .68), 0 0 56px rgba(217, 70, 239, .28);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+* { box-sizing: border-box; }
+html { min-height: 100%; background: var(--background); }
 
 body {
-  background: var(--background);
+  position: relative;
+  min-height: 100%;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(91, 33, 182, .25), transparent 46%),
+    radial-gradient(ellipse at 100% 72%, rgba(126, 34, 206, .10), transparent 38%),
+    var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("/logo.png");
+  background-repeat: no-repeat;
+  background-position: right 5vw bottom 4vh;
+  background-size: clamp(150px, 22vw, 330px) auto;
+  opacity: .025;
+  filter: saturate(1.2);
+}
+body > * { position: relative; z-index: 1; }
+::selection { color: white; background: rgba(139, 92, 246, .55); }
+
+:where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  letter-spacing: -0.025em;
+}
+:where(label, code, kbd, samp) { font-family: var(--font-jetbrains-mono), monospace; }
+p.uppercase, span.uppercase, div.uppercase {
+  font-family: var(--font-jetbrains-mono), monospace;
+  letter-spacing: .12em;
+}
+.font-mono { font-family: var(--font-jetbrains-mono), monospace; }
+main { background-color: transparent; }
+
+a[href], button, [role="button"], summary {
+  -webkit-tap-highlight-color: transparent;
+  transition: color .18s ease, border-color .2s ease, background-color .2s ease,
+    box-shadow .24s ease, transform .24s ease, filter .24s ease;
+}
+a[href]:focus-visible, button:focus-visible, [role="button"]:focus-visible,
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 3px;
+  box-shadow: var(--glow-strong);
+}
+a[href]:hover, button:hover:not(:disabled), [role="button"]:hover {
+  filter: brightness(1.12);
+  text-shadow: 0 0 14px rgba(196, 181, 253, .3);
+}
+a[href][class*="rounded-2xl"]:hover, a[href][class*="rounded-xl"]:hover {
+  box-shadow: var(--glow);
+  border-color: rgba(221, 214, 254, .72);
+}
+button:hover:not(:disabled), [role="button"]:hover { box-shadow: var(--glow); }
+button:active:not(:disabled), [role="button"]:active {
+  transform: translateY(1px) scale(.99);
+  box-shadow: var(--glow-strong);
+}
+
+/* Control Center: illuminated edge, restrained inner light and a deeper outer halo. */
+.ctrlon-panel {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(145deg, rgba(20, 13, 43, .98), rgba(11, 7, 27, .98)) padding-box,
+    linear-gradient(125deg, rgba(196, 181, 253, .78), rgba(139, 92, 246, .48) 38%, rgba(139, 92, 246, .20) 72%, rgba(217, 70, 239, .48)) border-box !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .075),
+    inset 0 0 24px rgba(139, 92, 246, .075),
+    0 0 16px rgba(139, 92, 246, .18),
+    0 10px 34px rgba(0, 0, 0, .22);
+  transition: border-color .24s ease, box-shadow .28s ease, transform .28s ease, background .28s ease;
+}
+.ctrlon-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 12% 0%, rgba(167, 139, 250, .12), transparent 55%);
+  opacity: .8;
+  transition: opacity .28s ease;
+}
+.ctrlon-panel:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .13),
+    inset 0 0 30px rgba(139, 92, 246, .13),
+    0 0 0 1px rgba(196, 181, 253, .20),
+    0 0 24px rgba(139, 92, 246, .48),
+    0 0 58px rgba(168, 85, 247, .22),
+    0 14px 38px rgba(0, 0, 0, .30);
+  transform: translateY(-2px);
+}
+.ctrlon-panel:hover::after { opacity: 1; }
+
+.ctrlon-panel--featured {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .10),
+    inset 0 0 32px rgba(139, 92, 246, .10),
+    0 0 0 1px rgba(196, 181, 253, .18),
+    0 0 22px rgba(139, 92, 246, .28),
+    0 0 52px rgba(168, 85, 247, .14);
+}
+
+input, textarea, select {
+  color-scheme: dark;
+  border-color: var(--line);
+  background-color: rgba(9, 6, 25, .88);
+  transition: border-color .18s ease, box-shadow .22s ease, background-color .18s ease;
+}
+input:hover, textarea:hover, select:hover { border-color: var(--line-strong); }
+input:focus, textarea:focus, select:focus {
+  border-color: var(--violet-bright);
+  background-color: rgba(16, 10, 36, .98);
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, .2), 0 0 20px rgba(139, 92, 246, .24);
+}
+button:disabled { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+@media (max-width: 640px) {
+  body::before {
+    background-position: right -28px bottom 24px;
+    background-size: 180px auto;
+    opacity: .02;
+  }
+  .ctrlon-panel { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 0 14px rgba(139,92,246,.16); }
 }
