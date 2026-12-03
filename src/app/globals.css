@@ -20,8 +20,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 * { box-sizing: border-box; }
@@ -37,7 +37,7 @@ body {
     radial-gradient(ellipse at 100% 72%, rgba(126, 34, 206, .10), transparent 38%),
     var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
 }
 
 /* Subtle brand watermark: present across public, auth and workspace routes. */
@@ -58,6 +58,25 @@ body::before {
 body > * { position: relative; z-index: 1; }
 
 ::selection { color: white; background: rgba(139, 92, 246, .55); }
+
+/* CTRLON typography roles */
+:where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  letter-spacing: -0.025em;
+}
+
+:where(label, code, kbd, samp) {
+  font-family: var(--font-jetbrains-mono), monospace;
+}
+
+p.uppercase, span.uppercase, div.uppercase {
+  font-family: var(--font-jetbrains-mono), monospace;
+  letter-spacing: .12em;
+}
+
+.font-mono {
+  font-family: var(--font-jetbrains-mono), monospace;
+}
 
 /* App surfaces retain their dark hierarchy while sharing one visual language. */
 main {
