@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { getAuthCallbackUrl, getSafeNextPath } from "@/lib/auth/redirect";
+import {
+  getAuthCallbackUrl,
+  getSafeNextPath,
+  rememberPostAuthPath,
+} from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/client";
 
 type Mode = "login" | "register";
@@ -33,12 +37,13 @@ export default function AuthForm({ initialMode = "login" }: { initialMode?: Mode
       const supabase = createClient();
 
       if (mode === "register") {
+        rememberPostAuthPath(safeNext);
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
             data: { full_name: fullName.trim() },
-            emailRedirectTo: getAuthCallbackUrl(window.location.origin, safeNext),
+            emailRedirectTo: getAuthCallbackUrl(window.location.origin),
           },
         });
 
@@ -73,10 +78,11 @@ export default function AuthForm({ initialMode = "login" }: { initialMode?: Mode
     setError("");
     try {
       const supabase = createClient();
+      rememberPostAuthPath(safeNext);
       const { error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: getAuthCallbackUrl(window.location.origin, safeNext),
+          redirectTo: getAuthCallbackUrl(window.location.origin),
         },
       });
       if (authError) throw authError;

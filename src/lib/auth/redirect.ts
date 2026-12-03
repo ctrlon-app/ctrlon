@@ -1,4 +1,5 @@
 export const DEFAULT_POST_LOGIN_PATH = "/app";
+export const POST_AUTH_NEXT_COOKIE = "ctrlon-auth-next";
 
 const SAFE_REDIRECT_ORIGIN = "https://ctrlon.invalid";
 
@@ -30,8 +31,13 @@ export function getSafeNextPath(value: string | null | undefined) {
   }
 }
 
-export function getAuthCallbackUrl(origin: string, nextPath: string) {
-  const callbackUrl = new URL("/auth/callback", origin);
-  callbackUrl.searchParams.set("next", getSafeNextPath(nextPath));
-  return callbackUrl.toString();
+export function rememberPostAuthPath(nextPath: string) {
+  if (typeof document === "undefined") return;
+
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${POST_AUTH_NEXT_COOKIE}=${encodeURIComponent(getSafeNextPath(nextPath))}; Path=/auth/callback; Max-Age=600; SameSite=Lax${secure}`;
+}
+
+export function getAuthCallbackUrl(origin: string) {
+  return new URL("/auth/callback", origin).toString();
 }
