@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SignOutButton from "@/components/SignOutButton";
@@ -29,7 +30,7 @@ async function WorkspaceContent() {
   return <main className="min-h-screen bg-[#0B0820] px-5 py-8 text-white md:px-8">
     <div className="mx-auto max-w-6xl">
       <header className="flex items-center justify-between border-b border-violet-300/15 pb-6">
-        <Link href="/" className="text-2xl font-bold tracking-[0.2em]">CTRLON</Link>
+        <Link href="/" aria-label="CTRLON Startseite" className="group flex items-center gap-3 rounded-xl px-2 py-1 hover:shadow-[0_0_26px_rgba(139,92,246,0.28)]"><Image src="/logo.png" alt="CTRLON" width={58} height={50} priority className="h-12 w-auto drop-shadow-[0_0_18px_rgba(139,92,246,0.45)]" /><span className="text-xs font-medium tracking-[0.22em] text-violet-100/70 group-hover:text-white">CONTROL YOUR AI.</span></Link>
         <div className="flex items-center gap-4"><span className="hidden text-sm text-violet-100/50 sm:inline">{user.email}</span><SignOutButton /></div>
       </header>
       <section className="py-12 md:py-16">
