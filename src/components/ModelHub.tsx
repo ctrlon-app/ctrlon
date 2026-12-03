@@ -1,18 +1,35 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
-type Model = { id: string; name: string; context_length?: number };
+type Model = {
+  id: string;
+  name: string;
+  context_length?: number;
+  pricing?: { prompt?: string; completion?: string };
+};
 type ModelCatalog = { configured: boolean; models: Model[]; error?: string };
+
+function pricePerMillion(value?: string) {
+  const price = Number(value);
+  return Number.isFinite(price) ? price * 1_000_000 : null;
+}
 
 export default function ModelHub() {
   const [catalog, setCatalog] = useState<ModelCatalog>({ configured: false, models: [] });
   const [model, setModel] = useState("");
   const [prompt, setPrompt] = useState("Antworte mit einem kurzen Satz auf Deutsch: Die Verbindung zu CTRLON funktioniert.");
+  const [allowPaid, setAllowPaid] = useState(false);
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingModels, setLoadingModels] = useState(true);
+
+  const selectedModel = useMemo(() => catalog.models.find((item) => item.id === model), [catalog.models, model]);
+  const promptPrice = pricePerMillion(selectedModel?.pricing?.prompt);
+  const completionPrice = pricePerMillion(selectedModel?.pricing?.completion);
+  const knownFree = promptPrice === 0 && completionPrice === 0;
+  const priceUnknown = promptPrice === null || completionPrice === null;
 
   useEffect(() => {
     let active = true;
@@ -42,7 +59,12 @@ export default function ModelHub() {
       const response = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], maxTokens: 300 }),
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: prompt }],
+          maxTokens: 300,
+          allowPaid: allowPaid && !knownFree,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Modellanfrage fehlgeschlagen.");
@@ -77,14 +99,24 @@ export default function ModelHub() {
       <h2 className="mt-2 text-xl font-semibold">Erstes Modell testen</h2>
       <form onSubmit={testConnection}>
         <label className="mt-5 block text-sm text-violet-100/80">KI-Modell</label>
-        <select value={model} onChange={(event) => setModel(event.target.value)} disabled={loadingModels || !catalog.models.length}
+        <select value={model} onChange={(event) => { setModel(event.target.value); setAllowPaid(false); }} disabled={loadingModels || !catalog.models.length}
           className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white disabled:opacity-50">
           {catalog.models.length ? catalog.models.map((item) => <option key={item.id} value={item.id}>{item.name}</option>) : <option value="">Noch keine Modelle verfügbar</option>}
         </select>
+        {selectedModel && <div className="mt-3 rounded-lg border border-violet-300/15 bg-[#090619] p-3 text-xs text-violet-100/60">
+          {knownFree ? <span className="text-emerald-300">Laut Provider-Katalog kostenlos</span> : <>
+            <span className="font-semibold text-amber-200">Kostenpflichtig oder Preis nicht ausgewiesen</span>
+            <p className="mt-1">Eingabe: {promptPrice === null ? "nicht ausgewiesen" : `$${promptPrice.toFixed(4)} / 1 Mio. Token`} · Ausgabe: {completionPrice === null ? "nicht ausgewiesen" : `$${completionPrice.toFixed(4)} / 1 Mio. Token`}</p>
+          </>}
+        </div>}
+        {!knownFree && selectedModel && <label className="mt-4 flex items-start gap-3 text-sm text-violet-100/75">
+          <input type="checkbox" checked={allowPaid} onChange={(event) => setAllowPaid(event.target.checked)} className="mt-1 accent-violet-500" />
+          <span>Ich bestätige ausdrücklich, dass dieses Modell Kosten verursachen kann und möchte die Testanfrage trotzdem senden.</span>
+        </label>}
         <label className="mt-4 block text-sm text-violet-100/80">Testanfrage</label>
         <textarea required maxLength={20000} rows={4} value={prompt} onChange={(event) => setPrompt(event.target.value)}
           className="mt-2 w-full resize-y rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white" />
-        <button disabled={loading || !catalog.configured || !model || !prompt.trim()}
+        <button disabled={loading || !catalog.configured || !model || !prompt.trim() || (!knownFree && !allowPaid)}
           className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-50">
           {loading ? "Modell antwortet …" : "Verbindung testen"}
         </button>
