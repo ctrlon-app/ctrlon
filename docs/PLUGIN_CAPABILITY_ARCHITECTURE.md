@@ -19,10 +19,22 @@ High-risk capabilities (sending email, changing calendar entries, schema writes,
 ## Initial catalog
 Gmail, Google Calendar, GitHub, Supabase, Vercel and a generic MCP transport. The MCP entry is a future connector type; no arbitrary server is executed.
 
+## Execution foundation added
+- Deny-by-default server-side capability policy evaluator.
+- Typed adapter contract with user, mission, capability and abort-signal context.
+- Explicit adapter allowlist registry. The registry starts empty; no plugin can execute until a trusted adapter is implemented and registered.
+- Approval state must come from a trusted server-side approval record. A client-supplied boolean is never sufficient.
+
+These are interfaces and policy primitives only. They do not create an OAuth connection, grant capabilities, execute external actions, or mark integrations as connected.
+
 ## Next increments
-1. Connector OAuth / credential vault and connection verification.
-2. Capability grants and a server-side permission evaluator.
-3. Adapter interface and isolated execution worker.
-4. MCP client transport plus REST/webhook adapters.
-5. Mission planner integration and verified capability learning.
-6. Plugin discovery with allowlisting, sandbox tests and explicit activation.
+1. Add a dedicated, encrypted credential vault and OAuth connection verification. Never store provider tokens in the general integration config JSON.
+2. Add capability request and grant lifecycle with immutable approval records.
+3. Implement one read-only native connector end-to-end as the reference adapter.
+4. Add a bounded execution worker with timeouts, output validation, idempotency and audit logging.
+5. Add REST/webhook adapters, then a constrained MCP client. No arbitrary MCP server installation.
+6. Connect the planner to capability discovery and verified capability learning.
+7. Add plugin discovery with allowlisting, sandbox tests and explicit activation.
+
+## Current safety boundary
+No adapter is registered. All integrations remain pending until an independently verified connection and explicit capability grants exist. The new policy evaluator must be called by every future execution route before adapter dispatch.
