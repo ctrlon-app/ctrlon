@@ -39,20 +39,20 @@ async function WorkspaceContent() {
         <p className="mt-4 max-w-2xl leading-relaxed text-violet-100/60">Ein Ziel. Der passende Lösungsweg. Ein überprüfbares Ergebnis.</p>
       </section>
       <section className="grid gap-4 md:grid-cols-3">
-        {modules.map((module) => <Link key={module.href} href={module.href} className="group rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6 transition hover:border-violet-300/40 hover:bg-[#151033]">
-          <div className="flex items-center justify-between"><span className="text-xs tracking-[0.2em] text-violet-300/60">{module.number}</span><span className="rounded-full border border-violet-300/20 px-3 py-1 text-[11px] text-violet-200">{module.status}</span></div>
-          <h2 className="mt-8 text-xl font-semibold group-hover:text-violet-200">{module.name}</h2>
-          <p className="mt-3 min-h-12 text-sm leading-relaxed text-violet-100/55">{module.detail}</p>
-          <p className="mt-6 text-sm font-medium text-violet-300">Öffnen <span aria-hidden="true">→</span></p>
+        {modules.map((module) => <Link key={module.href} href={module.href} className="ctrlon-panel group rounded-2xl p-6">
+          <div className="flex items-center justify-between"><span className="text-xs tracking-[0.2em] text-violet-300/70">{module.number}</span><span className="rounded-full border border-violet-300/25 bg-violet-400/5 px-3 py-1 text-[11px] text-violet-100">{module.status}</span></div>
+          <h2 className="mt-8 text-xl font-semibold group-hover:text-violet-100">{module.name}</h2>
+          <p className="mt-3 min-h-12 text-sm leading-relaxed text-violet-100/65">{module.detail}</p>
+          <p className="mt-6 text-sm font-medium text-violet-200">Öffnen <span aria-hidden="true">→</span></p>
         </Link>)}
       </section>
-      <section className="mt-8 rounded-2xl border border-violet-300/15 bg-[#0F0A26]/70 p-6 md:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">MISSION ENGINE</p>
+      <section className="ctrlon-panel ctrlon-panel--featured mt-8 rounded-2xl p-6 md:p-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-200/85">MISSION ENGINE</p>
         <h2 className="mt-3 text-2xl font-semibold">Der Missionszyklus</h2>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {["Understand","Strategize","Orchestrate","Adapt","Verify"].map((step,index)=><div key={step} className="rounded-xl bg-[#090619] p-4"><span className="text-xs text-violet-300/60">0{index+1}</span><p className="mt-2 font-semibold">{step}</p></div>)}
+          {["Understand","Strategize","Orchestrate","Adapt","Verify"].map((step,index)=><div key={step} className="rounded-xl border border-violet-300/15 bg-[#090619]/75 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"><span className="text-xs text-violet-300/75">0{index+1}</span><p className="mt-2 font-semibold">{step}</p></div>)}
         </div>
-        <p className="mt-5 text-sm leading-relaxed text-violet-100/50">Missionen, Agenten und Workflow-Definitionen werden jetzt persistent gespeichert. Automatische Modellwahl, Agentenaufrufe und echte Workflow-Ausführung folgen als nächster technischer Ausbau.</p>
+        <p className="mt-5 text-sm leading-relaxed text-violet-100/60">Missionen, Agenten und Workflow-Definitionen werden jetzt persistent gespeichert. Automatische Modellwahl, Agentenaufrufe und echte Workflow-Ausführung folgen als nächster technischer Ausbau.</p>
       </section>
     </div>
   </main>;
