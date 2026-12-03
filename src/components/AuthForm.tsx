@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { getAuthCallbackUrl, getSafeNextPath } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/client";
 
 type Mode = "login" | "register";
@@ -17,11 +18,7 @@ export default function AuthForm({ initialMode = "login" }: { initialMode?: Mode
   const [error, setError] = useState("");
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next");
-  const safeNext =
-    nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-      ? nextPath
-      : "/app";
+  const safeNext = getSafeNextPath(searchParams.get("next"));
 
   const inputClass =
     "w-full rounded-xl border border-violet-300/20 bg-[#120d2e] px-4 py-3 text-white outline-none placeholder:text-violet-200/40 focus:border-violet-400 focus:ring-2 focus:ring-violet-500/30";
@@ -41,7 +38,7 @@ export default function AuthForm({ initialMode = "login" }: { initialMode?: Mode
           password,
           options: {
             data: { full_name: fullName.trim() },
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+            emailRedirectTo: getAuthCallbackUrl(window.location.origin, safeNext),
           },
         });
 
@@ -79,7 +76,7 @@ export default function AuthForm({ initialMode = "login" }: { initialMode?: Mode
       const { error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          redirectTo: getAuthCallbackUrl(window.location.origin, safeNext),
         },
       });
       if (authError) throw authError;

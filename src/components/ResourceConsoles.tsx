@@ -14,13 +14,30 @@ export function AgentConsole() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function load() {
+  async function fetchAgents() {
     const response = await fetch("/api/agents", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? "Agenten konnten nicht geladen werden.");
-    setItems(data.agents ?? []);
+    return data.agents ?? [];
   }
-  useEffect(() => { load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Ladefehler.")); }, []);
+  async function load() {
+    setItems(await fetchAgents());
+  }
+  useEffect(() => {
+    let active = true;
+
+    void fetchAgents()
+      .then((agents) => {
+        if (active) setItems(agents);
+      })
+      .catch((caught: unknown) => {
+        if (active) setMessage(caught instanceof Error ? caught.message : "Ladefehler.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
@@ -62,13 +79,30 @@ export function WorkflowConsole() {
   const [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  async function load() {
+  async function fetchWorkflows() {
     const response = await fetch("/api/workflows", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? "Workflows konnten nicht geladen werden.");
-    setItems(data.workflows ?? []);
+    return data.workflows ?? [];
   }
-  useEffect(() => { load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Ladefehler.")); }, []);
+  async function load() {
+    setItems(await fetchWorkflows());
+  }
+  useEffect(() => {
+    let active = true;
+
+    void fetchWorkflows()
+      .then((workflows) => {
+        if (active) setItems(workflows);
+      })
+      .catch((caught: unknown) => {
+        if (active) setMessage(caught instanceof Error ? caught.message : "Ladefehler.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {

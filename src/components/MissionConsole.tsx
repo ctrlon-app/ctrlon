@@ -26,15 +26,31 @@ export default function MissionConsole() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function load() {
+  async function fetchMissions() {
     const response = await fetch("/api/missions", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? "Missionen konnten nicht geladen werden.");
-    setMissions(data.missions ?? []);
+    return data.missions ?? [];
+  }
+
+  async function load() {
+    setMissions(await fetchMissions());
   }
 
   useEffect(() => {
-    load().catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Ladefehler."));
+    let active = true;
+
+    void fetchMissions()
+      .then((items) => {
+        if (active) setMissions(items);
+      })
+      .catch((caught: unknown) => {
+        if (active) setError(caught instanceof Error ? caught.message : "Ladefehler.");
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
