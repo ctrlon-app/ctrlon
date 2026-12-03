@@ -10,7 +10,7 @@ export function createClient() {
 
   if (!url || !key) {
     throw new Error(
-      "Supabase-Konfiguration fehlt. Bitte NEXT_PUBLIC_SUPABASE_URL und NEXT_PUBLIC_SUPABASE_ANON_KEY setzen."
+      "Supabase-Konfiguration fehlt. Bitte NEXT_PUBLIC_SUPABASE_URL und NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (alternativ NEXT_PUBLIC_SUPABASE_ANON_KEY) setzen."
     );
   }
 
