@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { AIProviderError, createOpenRouterCompletion } from "@/lib/ai/openrouter";
+import { AIProviderError, createOpenRouterCompletion, listOpenRouterModels } from "@/lib/ai/openrouter";
 
 export const runtime = "nodejs";
 
@@ -12,6 +12,7 @@ const requestSchema = z.object({
     content: z.string().min(1).max(20000),
   })).min(1).max(30),
   maxTokens: z.number().int().min(64).max(4096).optional(),
+  allowPaid: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
@@ -24,7 +25,26 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Die Modellanfrage ist unvollständig oder ungültig." }, { status: 400 });
 
   try {
-    const result = await createOpenRouterCompletion(parsed.data);
+    const models = await listOpenRouterModels();
+    const selectedModel = models.find((item) => item.id === parsed.data.model);
+    if (!selectedModel) return NextResponse.json({ error: "Das ausgewählte Modell ist nicht im aktuellen Provider-Katalog verfügbar." }, { status: 400 });
+
+    const promptPrice = Number(selectedModel.pricing?.prompt);
+    const completionPrice = Number(selectedModel.pricing?.completion);
+    const isKnownFree = Number.isFinite(promptPrice) && Number.isFinite(completionPrice)
+      && promptPrice === 0 && completionPrice === 0;
+    if (!isKnownFree && !parsed.data.allowPaid) {
+      return NextResponse.json({
+        error: "Dieses Modell kann Kosten verursachen. Bestätige die kostenpflichtige Nutzung ausdrücklich, bevor CTRLON die Anfrage sendet.",
+        code: "paid_model_confirmation_required",
+      }, { status: 402 });
+    }
+
+    const result = await createOpenRouterCompletion({
+      model: parsed.data.model,
+      messages: parsed.data.messages,
+      maxTokens: parsed.data.maxTokens,
+    });
     return NextResponse.json({
       provider: "openrouter",
       model: parsed.data.model,
