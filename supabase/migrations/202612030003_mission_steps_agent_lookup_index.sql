@@ -1,0 +1,1 @@
+create index if not exists mission_steps_assigned_agent_id_idx on public.mission_steps(assigned_agent_id);
