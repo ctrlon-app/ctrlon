@@ -10,7 +10,6 @@ const requestSchema = z.object({
     content: z.string().min(1).max(20000),
   })).min(1).max(30),
   maxTokens: z.number().int().min(64).max(4096).optional(),
-  allowPaid: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
@@ -31,10 +30,10 @@ export async function POST(request: Request) {
     const completionPrice = Number(selectedModel.pricing?.completion);
     const isKnownFree = Number.isFinite(promptPrice) && Number.isFinite(completionPrice)
       && promptPrice === 0 && completionPrice === 0;
-    if (!isKnownFree && !parsed.data.allowPaid) {
+    if (!isKnownFree) {
       return NextResponse.json({
-        error: "Dieses Modell kann Kosten verursachen. Bestätige die kostenpflichtige Nutzung ausdrücklich, bevor CTRLON die Anfrage sendet.",
-        code: "paid_model_confirmation_required",
+        error: "Kostenpflichtige oder nicht eindeutig bepreiste Modelle sind in dieser Ausbaustufe gesperrt. CTRLON führt zunächst nur nachweislich kostenlose Modellaufrufe aus.",
+        code: "paid_model_disabled",
       }, { status: 402 });
     }
 
