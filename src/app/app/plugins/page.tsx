@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import WorkspaceLogo from "@/components/WorkspaceLogo";
 import { createClient } from "@/lib/supabase/server";
 import PluginStudio from "@/components/PluginStudio";
 
@@ -23,7 +22,9 @@ async function PluginsContent() {
 
   return (
     <main className="relative min-h-screen bg-[#0B0820] px-5 py-8 text-white md:px-8">
-      <WorkspaceLogo />
+      <div className="pointer-events-none fixed right-5 top-5 z-20 text-right text-lg font-bold tracking-[0.2em] text-violet-100/90 md:right-8 md:top-7">
+        CTRLON
+      </div>
       <div className="relative z-10 mx-auto max-w-6xl">
         <header className="mb-8 flex items-center justify-between border-b border-violet-300/15 pb-5">
           <Link href="/app" className="text-xl font-bold tracking-[0.2em]">
