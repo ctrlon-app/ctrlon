@@ -24,7 +24,7 @@ type Mission = {
 const statusLabel: Record<string, string> = {
   draft: "Entwurf", planning: "Planung", ready: "Bereit", running: "Läuft",
   paused: "Pausiert", completed: "Abgeschlossen", partial: "Teilweise erledigt",
-  failed: "Fehlgeschlagen", cancelled: "Abgebrochen",
+  failed: "Fehlgeschlagen", cancelled: "Abgebrochen", pending: "Offen", blocked: "Blockiert", skipped: "Übersprungen",
 };
 
 export default function MissionConsole() {
@@ -156,7 +156,7 @@ export default function MissionConsole() {
               </div> : null}
               {mission.mission_steps?.length ? <div className="mt-4 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Arbeitsplan · {mission.mission_steps.length} Schritte</p>
-                {mission.mission_steps.sort((a, b) => a.position - b.position).map((step) => <div key={step.id} className="rounded-xl border border-violet-300/10 bg-[#090619]/60 p-3">
+                {mission.mission_steps.slice().sort((a, b) => a.position - b.position).map((step) => <div key={step.id} className="rounded-xl border border-violet-300/10 bg-[#090619]/60 p-3">
                   <div className="flex items-center justify-between gap-3"><p className="text-sm font-medium text-violet-50">{step.position + 1}. {step.title}</p><span className="text-xs text-violet-300/60">{statusLabel[step.status] ?? step.status}</span></div>
                   <p className="mt-1 text-sm text-violet-100/55">{step.description}</p>
                   {step.input?.expected_output ? <p className="mt-2 text-xs text-violet-100/40">Erwartetes Ergebnis: {step.input.expected_output}</p> : null}
