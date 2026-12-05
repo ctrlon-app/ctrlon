@@ -13,7 +13,7 @@ Optional:
 
 ## API routes
 
-- `GET /api/ai/models`: authenticated model catalogue for OpenAI, Anthropic and Google models. The response indicates whether the server-side API key is configured.
+- `GET /api/ai/models`: authenticated model catalogue across all available OpenRouter providers; models with verified zero input/output pricing are listed first. The response indicates whether the server-side API key is configured.
 - `POST /api/ai/chat`: authenticated non-streaming model request. Accepts a model ID and a bounded message list. Returns model output and provider usage metadata.
 
 ## Security and product rules
