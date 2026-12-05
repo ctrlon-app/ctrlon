@@ -83,13 +83,13 @@ export default function ModelHub() {
         <span className="text-sm text-violet-100/75">{loadingModels ? "Prüfe Verbindung …" : catalog.configured ? "API-Schlüssel hinterlegt" : "API-Schlüssel fehlt"}</span>
       </div>
       <p className="mt-4 text-sm leading-relaxed text-violet-100/55">
-        OpenRouter stellt CTRLON einen einheitlichen Zugang zu Modellen von OpenAI, Anthropic und Google bereit. Der Schlüssel bleibt serverseitig und wird nicht im Browser gespeichert.
+        OpenRouter stellt CTRLON einen einheitlichen Zugang zu Modellen verschiedener Anbieter bereit. Eindeutig kostenlose Modelle werden im Katalog zuerst angezeigt. Der Schlüssel bleibt serverseitig und wird nicht im Browser gespeichert.
       </p>
       <div className="mt-5 rounded-xl border border-violet-300/15 bg-[#090619] p-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Einrichtung</p>
         <p className="mt-2 text-sm text-violet-100/70">In Vercel die Umgebungsvariable <code className="text-violet-200">OPENROUTER_API_KEY</code> für Preview und Production hinterlegen. Danach ist ein neuer Build erforderlich.</p>
       </div>
-      <p className="mt-5 text-xs text-violet-100/40">{catalog.models.length} Modelle von OpenAI, Anthropic und Google im Katalog</p>
+      <p className="mt-5 text-xs text-violet-100/40">{catalog.models.length} Modelle im OpenRouter-Katalog</p>
     </section>
 
     <section className="ctrlon-panel rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
