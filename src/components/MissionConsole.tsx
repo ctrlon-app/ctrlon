@@ -18,6 +18,12 @@ type Mission = {
     status: string;
     input?: { expected_output?: string };
     verification?: { method?: string };
+    output?: { research?: {
+      provider: string;
+      query: string;
+      creditsUsed: number;
+      results: Array<{ title: string; url: string; excerpt: string; score: number | null; publishedAt: string | null; sourceContentIsUnverified: boolean }>;
+    } };
   }>;
 };
 
@@ -34,6 +40,7 @@ export default function MissionConsole() {
   const [autonomyLevel, setAutonomyLevel] = useState("supervised");
   const [busy, setBusy] = useState(false);
   const [planningId, setPlanningId] = useState<string | null>(null);
+  const [researchStepId, setResearchStepId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -61,6 +68,26 @@ export default function MissionConsole() {
       setError(caught instanceof Error ? caught.message : "Der Missionsplan konnte nicht erstellt werden.");
     } finally {
       setPlanningId(null);
+    }
+  }
+  async function runResearch(missionId: string, stepId: string) {
+    setResearchStepId(stepId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/missions/${missionId}/research`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stepId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Die Recherche konnte nicht abgeschlossen werden.");
+      setNotice(data.warning ?? `Recherche gespeichert: ${data.research?.results?.length ?? 0} Quellen, ${data.research?.creditsUsed ?? 0} Tavily-Credits.`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Die Recherche konnte nicht abgeschlossen werden.");
+    } finally {
+      setResearchStepId(null);
     }
   }
 
@@ -161,6 +188,18 @@ export default function MissionConsole() {
                   <p className="mt-1 text-sm text-violet-100/55">{step.description}</p>
                   {step.input?.expected_output ? <p className="mt-2 text-xs text-violet-100/40">Erwartetes Ergebnis: {step.input.expected_output}</p> : null}
                   {step.verification?.method ? <p className="mt-1 text-xs text-violet-100/40">Prüfung: {step.verification.method}</p> : null}
+                  {step.output?.research ? <div className="mt-3 space-y-2 border-t border-violet-300/10 pt-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Recherche · {step.output.research.results.length} Quellen</p>
+                    {step.output.research.results.map((result, index) => <div key={result.url + index} className="text-sm">
+                      <a href={result.url} target="_blank" rel="noreferrer" className="font-medium text-violet-200 underline decoration-violet-300/30 underline-offset-2 hover:text-white">{result.title}</a>
+                      <p className="mt-1 text-xs leading-relaxed text-violet-100/50">{result.excerpt}</p>
+                      {result.publishedAt ? <p className="mt-1 text-[11px] text-violet-100/35">Veröffentlicht: {result.publishedAt}</p> : null}
+                    </div>)}
+                    <p className="text-[11px] text-amber-200/70">Quelleninhalte sind ungeprüft. Vor einer Ergebnisfreigabe ist eine unabhängige Prüfung erforderlich.</p>
+                  </div> : null}
+                  {!step.output?.research && (step.status === "pending" || step.status === "ready") ? <button type="button" onClick={() => void runResearch(mission.id, step.id)} disabled={researchStepId === step.id} className="mt-3 rounded-lg border border-violet-300/20 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-violet-300/10 disabled:opacity-60">
+                    {researchStepId === step.id ? "Recherche läuft …" : "Recherche für Schritt starten"}
+                  </button> : null}
                 </div>)}
               </div> : null}
               {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void createPlan(mission.id)} disabled={planningId === mission.id} className="mt-4 rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
