@@ -50,11 +50,17 @@ export async function listOpenRouterModels(): Promise<OpenRouterModel[]> {
     throw new AIProviderError("OpenRouter hat eine unerwartete Modellliste geliefert.", 502, "invalid_model_catalog");
   }
 
-  return (payload.data as OpenRouterModel[])
-    .filter((model) => typeof model.id === "string" && typeof model.name === "string")
-    .filter((model) => /^(openai|anthropic|google)\//i.test(model.id))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .slice(0, 100);
+  const models = (payload.data as OpenRouterModel[])
+    .filter((model) => typeof model.id === "string" && typeof model.name === "string");
+  const isKnownFree = (model: OpenRouterModel) => {
+    const prompt = Number(model.pricing?.prompt);
+    const completion = Number(model.pricing?.completion);
+    return Number.isFinite(prompt) && Number.isFinite(completion) && prompt === 0 && completion === 0;
+  };
+
+  return models
+    .sort((a, b) => Number(isKnownFree(b)) - Number(isKnownFree(a)) || a.name.localeCompare(b.name))
+    .slice(0, 200);
 }
 
 export async function createOpenRouterCompletion(input: {
