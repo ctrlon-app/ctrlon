@@ -25,6 +25,7 @@ async function WorkspaceContent() {
     { href: "/app/missions", number: "01", name: "Mission Studio", detail: "Ziele definieren, Missionen starten und Ergebnisse nachverfolgen.", status: "Core" },
     { href: "/app/agents", number: "02", name: "Agentenverwaltung", detail: "Spezialisierte Rollen und Fähigkeiten organisieren.", status: "Registry" },
     { href: "/app/workflows", number: "03", name: "Workflow Studio", detail: "Wiederverwendbare Abläufe anlegen und verwalten.", status: "Builder" },
+    { href: "/app/plugins", number: "04", name: "Plugin Studio", detail: "Externe Dienste und Fähigkeiten zentral registrieren.", status: "New" },
   ];
 
   return <main className="min-h-screen bg-[#0B0820] px-5 py-8 text-white md:px-8">
@@ -38,7 +39,7 @@ async function WorkspaceContent() {
         <h1 className="mt-4 text-4xl font-bold md:text-5xl">Deine Kommandozentrale.</h1>
         <p className="mt-4 max-w-2xl leading-relaxed text-violet-100/60">Ein Ziel. Der passende Lösungsweg. Ein überprüfbares Ergebnis.</p>
       </section>
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {modules.map((module) => <Link key={module.href} href={module.href} className="ctrlon-panel group rounded-2xl p-6">
           <div className="flex items-center justify-between"><span className="text-xs tracking-[0.2em] text-violet-300/70">{module.number}</span><span className="rounded-full border border-violet-300/25 bg-violet-400/5 px-3 py-1 text-[11px] text-violet-100">{module.status}</span></div>
           <h2 className="mt-8 text-xl font-semibold group-hover:text-violet-100">{module.name}</h2>

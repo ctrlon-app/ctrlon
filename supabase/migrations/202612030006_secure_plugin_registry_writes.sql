@@ -1,0 +1,11 @@
+drop policy if exists "Users manage their plugin integrations" on public.plugin_integrations;
+drop policy if exists "Users read their plugin integrations" on public.plugin_integrations;
+drop policy if exists "Users request plugin integrations" on public.plugin_integrations;
+create policy "Users read their plugin integrations" on public.plugin_integrations for select to authenticated using ((select auth.uid()) = user_id);
+create policy "Users request plugin integrations" on public.plugin_integrations for insert to authenticated with check ((select auth.uid()) = user_id and status = 'pending_setup' and cardinality(granted_capabilities) = 0 and require_approval = true and config = '{}'::jsonb);
+revoke update, delete on public.plugin_integrations from authenticated;
+grant select, insert on public.plugin_integrations to authenticated;
+drop policy if exists "Users append their plugin execution logs" on public.plugin_execution_logs;
+revoke insert, update, delete on public.plugin_execution_logs from authenticated;
+grant insert on public.plugin_execution_logs to service_role;
+create index if not exists plugin_execution_logs_integration_created_idx on public.plugin_execution_logs(plugin_integration_id, created_at desc);
