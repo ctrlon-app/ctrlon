@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       payload: { title: mission.title, autonomy_level: mission.autonomy_level },
     });
 
-  if (stepsError || eventError) {
+  if (eventError) {
     // The mission itself remains saved; report the partial setup instead of claiming full success.
     return NextResponse.json({
       mission,
