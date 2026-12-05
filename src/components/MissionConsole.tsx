@@ -9,6 +9,16 @@ type Mission = {
   status: string;
   autonomy_level: string;
   created_at: string;
+  input_context?: { planning?: { success_criteria?: string[]; model?: string } };
+  mission_steps?: Array<{
+    id: string;
+    position: number;
+    title: string;
+    description: string;
+    status: string;
+    input?: { expected_output?: string };
+    verification?: { method?: string };
+  }>;
 };
 
 const statusLabel: Record<string, string> = {
@@ -23,6 +33,7 @@ export default function MissionConsole() {
   const [goal, setGoal] = useState("");
   const [autonomyLevel, setAutonomyLevel] = useState("supervised");
   const [busy, setBusy] = useState(false);
+  const [planningId, setPlanningId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -35,6 +46,22 @@ export default function MissionConsole() {
 
   async function load() {
     setMissions(await fetchMissions());
+  }
+  async function createPlan(missionId: string) {
+    setPlanningId(missionId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/missions/${missionId}/plan`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Der Missionsplan konnte nicht erstellt werden.");
+      setNotice(data.warning ?? `Plan erstellt: ${data.stepsCreated} Arbeitsschritte mit dem Modell ${data.model}.`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Der Missionsplan konnte nicht erstellt werden.");
+    } finally {
+      setPlanningId(null);
+    }
   }
 
   useEffect(() => {
@@ -68,7 +95,7 @@ export default function MissionConsole() {
       if (!response.ok) throw new Error(data.error ?? "Mission konnte nicht erstellt werden.");
       setTitle("");
       setGoal("");
-      setNotice(data.warning ?? "Mission angelegt. Die Planung und Ausführung werden als nächster Engine-Schritt ergänzt.");
+      setNotice(data.warning ?? "Mission angelegt. Erstelle jetzt den konkreten Arbeitsplan.");
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Mission konnte nicht erstellt werden.");
@@ -121,6 +148,24 @@ export default function MissionConsole() {
                 <span className="rounded-full border border-violet-300/20 px-3 py-1 text-xs text-violet-200">{statusLabel[mission.status] ?? mission.status}</span>
               </div>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-violet-100/60">{mission.goal}</p>
+              {mission.input_context?.planning?.success_criteria?.length ? <div className="mt-4 rounded-xl border border-violet-300/15 bg-[#090619]/70 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Erfolgskriterien</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-violet-100/70">
+                  {mission.input_context.planning.success_criteria.map((criterion, index) => <li key={index}>{criterion}</li>)}
+                </ul>
+              </div> : null}
+              {mission.mission_steps?.length ? <div className="mt-4 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Arbeitsplan · {mission.mission_steps.length} Schritte</p>
+                {mission.mission_steps.sort((a, b) => a.position - b.position).map((step) => <div key={step.id} className="rounded-xl border border-violet-300/10 bg-[#090619]/60 p-3">
+                  <div className="flex items-center justify-between gap-3"><p className="text-sm font-medium text-violet-50">{step.position + 1}. {step.title}</p><span className="text-xs text-violet-300/60">{statusLabel[step.status] ?? step.status}</span></div>
+                  <p className="mt-1 text-sm text-violet-100/55">{step.description}</p>
+                  {step.input?.expected_output ? <p className="mt-2 text-xs text-violet-100/40">Erwartetes Ergebnis: {step.input.expected_output}</p> : null}
+                  {step.verification?.method ? <p className="mt-1 text-xs text-violet-100/40">Prüfung: {step.verification.method}</p> : null}
+                </div>)}
+              </div> : null}
+              {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void createPlan(mission.id)} disabled={planningId === mission.id} className="mt-4 rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
+                {planningId === mission.id ? "Plan wird erstellt …" : "Arbeitsplan erstellen"}
+              </button> : null}
               <div className="mt-4 flex gap-4 text-xs text-violet-100/40">
                 <span>Autonomie: {mission.autonomy_level}</span>
                 <span>{new Date(mission.created_at).toLocaleDateString("de-DE")}</span>
