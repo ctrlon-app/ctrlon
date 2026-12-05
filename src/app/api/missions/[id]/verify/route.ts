@@ -43,6 +43,7 @@ export async function POST(
     .eq("user_id", user.id)
     .maybeSingle();
   if (!mission) return NextResponse.json({ error: "Mission nicht gefunden." }, { status: 404 });
+  if (mission.status !== "ready" && mission.status !== "running") return NextResponse.json({ error: "Die Mission muss zuerst geplant sein." }, { status: 409 });
 
   const { data: step } = await supabase
     .from("mission_steps")
@@ -106,6 +107,10 @@ export async function POST(
     const review = reviewSchema.safeParse(parseJson(completion.content));
     if (!review.success) {
       return NextResponse.json({ error: "Die Quellenprüfung lieferte kein gültiges Prüfprotokoll.", code: "invalid_review_format" }, { status: 502 });
+    }
+    const allowedUrls = new Set(research.results.map((source) => source.url).filter((url): url is string => typeof url === "string"));
+    if (review.data.findings.some((finding) => finding.sourceUrls.some((url) => !allowedUrls.has(url)))) {
+      return NextResponse.json({ error: "Das Prüfmodell hat eine nicht bereitgestellte Quelle referenziert.", code: "untrusted_source_reference" }, { status: 502 });
     }
 
     const verification = {
