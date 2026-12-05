@@ -17,7 +17,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("missions")
-    .select("id,title,goal,status,autonomy_level,created_at,updated_at,completed_at")
+    .select("id,title,goal,status,autonomy_level,input_context,created_at,updated_at,completed_at,mission_steps(id,position,title,description,status,input,verification)")
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false })
     .limit(50);
@@ -57,17 +57,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Mission konnte nicht angelegt werden." }, { status: 500 });
   }
 
-  const steps = [
-    { position: 0, title: "Understand", description: "Ziel, Kontext und Erfolgskriterien präzisieren." },
-    { position: 1, title: "Strategize", description: "Einen geeigneten Lösungsweg und benötigte Fähigkeiten festlegen." },
-    { position: 2, title: "Orchestrate", description: "Freigegebene Agenten, Modelle und Werkzeuge koordinieren." },
-    { position: 3, title: "Verify", description: "Das Ergebnis anhand der Erfolgskriterien überprüfen." },
-  ];
-
-  const { error: stepsError } = await supabase
-    .from("mission_steps")
-    .insert(steps.map((step) => ({ ...step, mission_id: mission.id })));
-
   const { error: eventError } = await supabase
     .from("mission_events")
     .insert({
@@ -77,11 +66,11 @@ export async function POST(request: Request) {
       payload: { title: mission.title, autonomy_level: mission.autonomy_level },
     });
 
-  if (stepsError || eventError) {
+  if (eventError) {
     // The mission itself remains saved; report the partial setup instead of claiming full success.
     return NextResponse.json({
       mission,
-      warning: "Die Mission wurde gespeichert, aber ihre Startstruktur oder das Ereignisprotokoll ist unvollständig.",
+      warning: "Die Mission wurde gespeichert, aber das Ereignisprotokoll ist unvollständig.",
     }, { status: 201 });
   }
 
