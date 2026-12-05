@@ -17,7 +17,7 @@ type Mission = {
     description: string;
     status: string;
     input?: { expected_output?: string };
-    verification?: { method?: string };
+    verification?: { method?: string; status?: string; summary?: string; findings?: Array<{ claim: string; assessment: string; evidence: string; sourceUrls: string[] }>; limitations?: string[]; independent_verification?: boolean };
     output?: { research?: {
       provider: string;
       query: string;
@@ -41,6 +41,7 @@ export default function MissionConsole() {
   const [busy, setBusy] = useState(false);
   const [planningId, setPlanningId] = useState<string | null>(null);
   const [researchStepId, setResearchStepId] = useState<string | null>(null);
+  const [verifyingStepId, setVerifyingStepId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -88,6 +89,26 @@ export default function MissionConsole() {
       setError(caught instanceof Error ? caught.message : "Die Recherche konnte nicht abgeschlossen werden.");
     } finally {
       setResearchStepId(null);
+    }
+  }
+  async function verifyResearch(missionId: string, stepId: string) {
+    setVerifyingStepId(stepId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/missions/${missionId}/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stepId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Die Quellenprüfung konnte nicht abgeschlossen werden.");
+      setNotice(data.warning ?? "Modellgestützte Quellenprüfung gespeichert. Das Ergebnis ist keine unabhängige Faktenprüfung.");
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Die Quellenprüfung konnte nicht abgeschlossen werden.");
+    } finally {
+      setVerifyingStepId(null);
     }
   }
 
@@ -197,8 +218,22 @@ export default function MissionConsole() {
                     </div>)}
                     <p className="text-[11px] text-amber-200/70">Quelleninhalte sind ungeprüft. Vor einer Ergebnisfreigabe ist eine unabhängige Prüfung erforderlich.</p>
                   </div> : null}
+                  {step.verification?.status === "model_reviewed" ? <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/5 p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-200">Modellgestützte Vorprüfung</p>
+                    <p className="mt-2 text-sm text-violet-100/70">{step.verification.summary}</p>
+                    {step.verification.findings?.map((finding, index) => <div key={index} className="mt-3 border-t border-violet-300/10 pt-2">
+                      <p className="text-sm font-medium text-violet-50">{finding.claim}</p>
+                      <p className="mt-1 text-xs text-violet-200/70">{finding.assessment.replaceAll("_", " ")} · {finding.evidence}</p>
+                      {finding.sourceUrls.map((url) => <a key={url} href={url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-[11px] text-violet-300 underline">{url}</a>)}
+                    </div>)}
+                    {step.verification.limitations?.length ? <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-amber-200/70">{step.verification.limitations.map((limitation, index) => <li key={index}>{limitation}</li>)}</ul> : null}
+                    <p className="mt-3 text-[11px] text-amber-200/70">Keine unabhängige Faktenprüfung. Aussagen und Originalquellen müssen vor einer externen Verwendung weiterhin geprüft werden.</p>
+                  </div> : null}
                   {!step.output?.research && (step.status === "pending" || step.status === "ready") ? <button type="button" onClick={() => void runResearch(mission.id, step.id)} disabled={researchStepId === step.id} className="mt-3 rounded-lg border border-violet-300/20 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-violet-300/10 disabled:opacity-60">
                     {researchStepId === step.id ? "Recherche läuft …" : "Recherche für Schritt starten"}
+                  </button> : null}
+                  {step.output?.research && step.verification?.status !== "model_reviewed" ? <button type="button" onClick={() => void verifyResearch(mission.id, step.id)} disabled={verifyingStepId === step.id} className="mt-3 rounded-lg border border-emerald-300/20 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-60">
+                    {verifyingStepId === step.id ? "Quellen werden geprüft …" : "Quellenprüfung starten"}
                   </button> : null}
                 </div>)}
               </div> : null}
