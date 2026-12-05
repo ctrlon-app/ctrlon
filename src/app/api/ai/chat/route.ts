@@ -3,8 +3,6 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { AIProviderError, createOpenRouterCompletion, listOpenRouterModels } from "@/lib/ai/openrouter";
 
-export const runtime = "nodejs";
-
 const requestSchema = z.object({
   model: z.string().trim().min(3).max(160),
   messages: z.array(z.object({
