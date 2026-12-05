@@ -21,6 +21,8 @@ Optional:
 - Provider credentials stay in Vercel environment variables, never in browser code or Supabase user tables.
 - Every route requires a valid Supabase user session.
 - Requests are schema-validated and bounded.
+- The server executes only models whose prompt and completion prices are both explicitly reported as zero by the provider catalogue.
+- Paid or unpriced models are blocked server-side. A client-supplied confirmation flag is never accepted as spending authorization.
 - No automatic paid fallback, no hidden provider switch and no unapproved actions.
 - The model gateway is an execution resource. Mission state, steps and audit events remain in CTRLON's own database.
 
@@ -29,5 +31,5 @@ Optional:
 1. Add `OPENROUTER_API_KEY` to Vercel Preview and Production environments.
 2. Redeploy after the production deployment quota is available.
 3. Sign in and check `GET /api/ai/models`.
-4. Run a small test request through `POST /api/ai/chat`.
+4. Run a small test request through `POST /api/ai/chat` using a model explicitly priced at zero for input and output.
 5. Add model selection to Mission Studio only after the provider request is verified end to end.
