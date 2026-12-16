@@ -16,7 +16,7 @@ Cloudflare Cron is preferred over Supabase Cron for this project because the Clo
 
 - Cloudflare account authentication is verified.
 - ctrlon.app is an active Cloudflare zone with Cloudflare nameservers.
-- No Worker scripts were present at initial account inspection.
+- No Worker scripts were present at initial account inspection and the latest read-only check still returns an empty script list.
 - Cloudflare account currently uses the Free website plan. Do not infer Workers/Workflows billing eligibility solely from the website plan.
 - Supabase organization plan: Free.
 - Supabase pg_cron, pg_net and pgmq were available in the extension catalogue but not installed at inspection.
@@ -24,6 +24,7 @@ Cloudflare Cron is preferred over Supabase Cron for this project because the Clo
 - No Supabase Edge Functions were deployed at inspection.
 - Existing mission state lives in missions, mission_steps and mission_events. workflow_runs is a separate workflow feature and is not the mission queue.
 - Current executor is a bounded HTTP endpoint called repeatedly by the Mission Studio client. It resumes after reload but does not continue after the browser is closed.
+- Vercel's environment-variable inventory does not contain `CTRLON_WORKER_SECRET`; the service-role key remains Production-only. No secret has been provisioned for the new worker.
 
 Cloudflare documents Cron Triggers and direct Cron schedules on Workflow bindings. This design deliberately starts with a simple Cron Worker calling the existing Vercel execution boundary; Cloudflare Workflows are not introduced yet. They would add a second durable orchestration system while Supabase already owns mission checkpoints and queue state. Revisit Workflows if long waits, branching, human approvals or execution duration outgrow the one-stage worker model.
 
