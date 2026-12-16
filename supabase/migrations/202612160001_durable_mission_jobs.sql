@@ -147,6 +147,18 @@ begin
 
   -- A mission may have reached a terminal state just before its worker died.
   -- Reconcile those expired jobs before claiming new work.
+  with locked_missions as materialized (
+    select m.id, m.status
+    from public.missions m
+    where m.status in ('completed', 'cancelled', 'paused', 'failed')
+      and exists (
+        select 1 from public.mission_jobs j
+        where j.mission_id = m.id
+          and j.status = 'running'
+          and j.lease_expires_at < now()
+      )
+    for update
+  )
   update public.mission_jobs j
   set status = case
         when m.status = 'completed' then 'completed'
@@ -160,11 +172,10 @@ begin
       lease_token = null,
       lease_expires_at = null,
       updated_at = now()
-  from public.missions m
+  from locked_missions m
   where j.mission_id = m.id
     and j.status = 'running'
-    and j.lease_expires_at < now()
-    and m.status in ('completed', 'cancelled', 'paused', 'failed');
+    and j.lease_expires_at < now();
 
   -- Keep the global lock order mission -> job. Enqueue and terminal
   -- transitions lock the mission first; exhaustion must do the same.
