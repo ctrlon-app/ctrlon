@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase";
 import { AIProviderError, createOpenRouterCompletion, listOpenRouterModels } from "@/lib/ai/openrouter";
 import { ResearchProviderError, searchTavily } from "@/lib/research/tavily";
 
@@ -40,19 +41,50 @@ async function freeModel() {
   if (!model) throw new AIProviderError("Kein eindeutig kostenloses Modell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.", 503, "no_verified_free_model");
   return model;
 }
-export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+function hasValidWorkerSecret(request: Request): boolean {
+  const expected = process.env.CTRLON_WORKER_SECRET;
+  const supplied = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
+  if (!expected || !supplied) return false;
+  const expectedBytes = Buffer.from(expected);
+  const suppliedBytes = Buffer.from(supplied);
+  return expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes);
+}
+
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const workerRequest = hasValidWorkerSecret(request);
+  let supabase;
+  let userId: string;
+
+  if (workerRequest) {
+    let payload: { jobId?: string; leaseToken?: string };
+    try { payload = await request.json() as { jobId?: string; leaseToken?: string }; }
+    catch { return NextResponse.json({ error: "Ungültige Worker-Anfrage." }, { status: 400 }); }
+    if (!payload.jobId || !payload.leaseToken) return NextResponse.json({ error: "Job-Lease fehlt." }, { status: 400 });
+    supabase = supabaseAdmin();
+    const { data: job, error: jobError } = await supabase.from("mission_jobs")
+      .select("id,mission_id,user_id")
+      .eq("id", payload.jobId).eq("lease_token", payload.leaseToken).eq("status", "running")
+      .maybeSingle();
+    if (jobError || !job) return NextResponse.json({ error: "Ungültiger oder abgelaufener Job-Lease." }, { status: 409 });
+    const { id } = await context.params;
+    if (job.mission_id !== id) return NextResponse.json({ error: "Job und Mission stimmen nicht überein." }, { status: 403 });
+    userId = job.user_id;
+  } else {
+    supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+    userId = user.id;
+  }
+
   const { id } = await context.params;
-  const { data: mission, error: missionError } = await supabase.from("missions").select("id,title,goal,status,input_context,verification,result").eq("id", id).eq("user_id", user.id).maybeSingle();
+  const { data: mission, error: missionError } = await supabase.from("missions").select("id,title,goal,status,input_context,verification,result").eq("id", id).eq("user_id", userId).maybeSingle();
   if (missionError || !mission) return NextResponse.json({ error: "Mission nicht gefunden." }, { status: 404 });
   if (mission.status === "completed" && mission.result) return NextResponse.json({ status: "completed", result: mission.result, progress: { completed: 0, total: 0 } });
   if (mission.status !== "ready" && mission.status !== "running") return NextResponse.json({ error: "Die Mission muss zuerst geplant werden.", code: "mission_not_ready" }, { status: 409 });
 
   const { data: steps, error: stepsError } = await supabase.from("mission_steps").select("id,position,title,description,status,input,output,verification,started_at").eq("mission_id", mission.id).order("position", { ascending: true });
   if (stepsError || !steps?.length) return NextResponse.json({ error: "Der Missionsplan konnte nicht geladen werden." }, { status: 500 });
-  if (mission.status === "ready") await supabase.from("missions").update({ status: "running" }).eq("id", mission.id).eq("user_id", user.id).eq("status", "ready");
+  if (mission.status === "ready") await supabase.from("missions").update({ status: "running" }).eq("id", mission.id).eq("user_id", userId).eq("status", "ready");
 
   const completedCount = steps.filter((step) => step.status === "completed").length;
   const step = steps.find((item) => item.status !== "completed" && item.status !== "skipped");
@@ -83,7 +115,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         const { data: saved, error: saveError } = await supabase.from("mission_steps").update({ status: "ready", output: { ...output, research: found }, verification: { status: "pending", method: "model-assisted source comparison", attempt_count: Number(verification.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString() } })
           .eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
         if (saveError || !saved) throw new Error("Die Recherche wurde ausgeführt, aber der Ausführungsanspruch ist abgelaufen. Ergebnisse wurden nicht überschrieben.");
-        await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: user.id, event_type: "research.search.completed", payload: { provider: found.provider, query, result_count: found.results.length, credits_used: found.creditsUsed, step_id: step.id } });
+        await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "research.search.completed", payload: { provider: found.provider, query, result_count: found.results.length, credits_used: found.creditsUsed, step_id: step.id } });
         return NextResponse.json({ status: "research_completed", stepId: step.id, stepTitle: step.title, progress: { completed: completedCount, total: steps.length }, next: "verify", sourcesFound: found.results.length });
       }
       if (!research.results?.length) {
@@ -101,7 +133,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
           .eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken })
           .select("id").maybeSingle();
         if (saveError || !saved) throw new Error("Der Schritt ohne Suchtreffer konnte nicht sicher abgeschlossen werden.");
-        await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: user.id, event_type: "mission.step.completed", payload: { step_id: step.id, reason: "no_search_results" } });
+        await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "mission.step.completed", payload: { step_id: step.id, reason: "no_search_results" } });
         return NextResponse.json({ status: "step_completed", stepId: step.id, stepTitle: step.title, progress: { completed: completedCount + 1, total: steps.length }, warning: "Keine Quellen gefunden; die Evidenzlücke wird im Bericht ausgewiesen." });
       }
       const model = await freeModel();
@@ -118,7 +150,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       const { data: saved, error: saveError } = await supabase.from("mission_steps").update({ status: "completed", verification: reviewed, completed_at: new Date().toISOString() })
         .eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
       if (saveError || !saved) throw new Error("Das Prüfprotokoll konnte nicht sicher gespeichert werden.");
-      await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: user.id, event_type: "mission.step.completed", payload: { step_id: step.id, model: model.id, findings: parsed.data.findings.length } });
+      await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "mission.step.completed", payload: { step_id: step.id, model: model.id, findings: parsed.data.findings.length } });
       return NextResponse.json({ status: "step_completed", stepId: step.id, stepTitle: step.title, progress: { completed: completedCount + 1, total: steps.length } });
     } catch (caught) {
       const retryable = caught instanceof AIProviderError || caught instanceof ResearchProviderError
@@ -147,7 +179,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   const leaseToken = randomUUID(), now = new Date(), staleBefore = new Date(now.getTime() - LEASE_MS).toISOString();
   const { data: claimedMission, error: missionClaimError } = await supabase.from("missions")
     .update({ verification: { ...oldLease, status: "report_generating", attempt_count: Number(oldLease.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString(), execution_lease: leaseToken, lease_started_at: now.toISOString() } })
-    .eq("id", mission.id).eq("user_id", user.id).eq("status", "running")
+    .eq("id", mission.id).eq("user_id", userId).eq("status", "running")
     .or(`verification->>execution_lease.is.null,verification->>lease_started_at.lt.${staleBefore}`).select("id").maybeSingle();
   if (missionClaimError) return NextResponse.json({ error: "Der Abschlussbericht konnte nicht reserviert werden." }, { status: 500 });
   if (!claimedMission) return NextResponse.json({ error: "Der Abschlussbericht wird bereits erstellt. Bitte kurz warten.", code: "report_claimed" }, { status: 409 });
@@ -169,9 +201,9 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     if (parsed.data.sourceUrls.some((url) => !allowed.has(url))) throw new AIProviderError("Der Abschlussbericht enthält nicht recherchierte Quellen.", 502, "report_source_not_found");
     const result = { ...parsed.data, model: model.id, generatedAt: new Date().toISOString(), sourceCount: allowed.size, verificationNotice: "Die Quellen wurden modellgestützt anhand gespeicherter Suchauszüge vorgeprüft. Dies ist keine unabhängige Faktenprüfung." };
     const { data: saved, error: saveError } = await supabase.from("missions").update({ status: "completed", result, completed_at: new Date().toISOString(), verification: { status: "report_ready", model: model.id, generated_at: result.generatedAt } })
-      .eq("id", mission.id).eq("user_id", user.id).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
+      .eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
     if (saveError || !saved) throw new Error("Der Abschlussbericht konnte nicht dauerhaft gespeichert werden.");
-    await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: user.id, event_type: "mission.completed", payload: { model: model.id, source_count: allowed.size, step_count: steps.length } });
+    await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "mission.completed", payload: { model: model.id, source_count: allowed.size, step_count: steps.length } });
     return NextResponse.json({ status: "completed", result, progress: { completed: steps.length, total: steps.length } });
   } catch (caught) {
     const retryable = caught instanceof AIProviderError ? caught.status >= 500 || caught.status === 429 : true;
@@ -184,7 +216,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         last_error: errorCode,
         retryable,
       },
-    }).eq("id", mission.id).eq("user_id", user.id).contains("verification", { execution_lease: leaseToken });
+    }).eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken });
     if (caught instanceof AIProviderError) return NextResponse.json({ error: caught.message, code: caught.code, retryable }, { status: caught.status });
     return NextResponse.json({ error: caught instanceof Error ? caught.message : "Der Abschlussbericht konnte nicht erstellt werden.", code: "report_failed", retryable: true }, { status: 502 });
   }
