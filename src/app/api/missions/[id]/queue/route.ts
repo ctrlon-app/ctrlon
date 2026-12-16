@@ -16,5 +16,24 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: "Die Mission konnte nicht in die Ausführungswarteschlange aufgenommen werden." }, { status: 500 });
   }
 
-  return NextResponse.json({ status: "queued", jobId: job.id });
+  let schedulerTriggered = false;
+  const schedulerUrl = process.env.CTRLON_SCHEDULER_URL;
+  const workerSecret = process.env.CTRLON_WORKER_SECRET;
+  if (schedulerUrl && workerSecret) {
+    try {
+      const response = await fetch(schedulerUrl, {
+        method: "POST",
+        headers: { authorization: "Bearer " + workerSecret, "content-type": "application/json" },
+        body: JSON.stringify({ jobId: job.id }),
+        signal: AbortSignal.timeout(5_000),
+        cache: "no-store",
+      });
+      schedulerTriggered = response.status === 202;
+      if (!schedulerTriggered) console.warn("mission_scheduler_trigger_failed", { jobId: job.id, status: response.status });
+    } catch {
+      console.warn("mission_scheduler_trigger_unavailable", { jobId: job.id });
+    }
+  }
+
+  return NextResponse.json({ status: "queued", jobId: job.id, schedulerTriggered }, { status: 202 });
 }
