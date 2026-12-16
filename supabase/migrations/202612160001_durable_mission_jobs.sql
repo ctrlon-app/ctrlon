@@ -158,24 +158,31 @@ begin
     and j.lease_expires_at < now()
     and m.status in ('completed', 'cancelled', 'paused', 'failed');
 
-  with exhausted as (
-    update public.mission_jobs
-    set status = 'failed',
-        last_error_code = 'lease_expired_retry_limit',
-        last_error_at = now(),
-        retryable = false,
-        lease_token = null,
-        lease_expires_at = null,
-        updated_at = now()
-    where status = 'running'
-      and lease_expires_at < now()
-      and attempt_count >= max_attempts
-    returning mission_id
-  )
+  -- Keep the global lock order mission -> job. Enqueue and terminal
+  -- transitions lock the mission first; exhaustion must do the same.
   update public.missions m
   set status = 'failed'
   where m.status = 'running'
-    and m.id in (select mission_id from exhausted);
+    and exists (
+      select 1
+      from public.mission_jobs j
+      where j.mission_id = m.id
+        and j.status = 'running'
+        and j.lease_expires_at < now()
+        and j.attempt_count >= j.max_attempts
+    );
+
+  update public.mission_jobs
+  set status = 'failed',
+      last_error_code = 'lease_expired_retry_limit',
+      last_error_at = now(),
+      retryable = false,
+      lease_token = null,
+      lease_expires_at = null,
+      updated_at = now()
+  where status = 'running'
+    and lease_expires_at < now()
+    and attempt_count >= max_attempts;
 
   select j.* into v_job
   from public.mission_jobs j
@@ -222,10 +229,11 @@ declare
   v_job public.mission_jobs%rowtype;
   v_mission_status text;
 begin
-  select j.* into v_job
+  -- Read the immutable relationship first, then lock mission -> job.
+  -- Revalidate the lease after both locks have been acquired.
+  select j.mission_id into v_job.mission_id
   from public.mission_jobs j
-  where j.id = p_job_id and j.status = 'running' and j.lease_token = p_lease_token
-  for update;
+  where j.id = p_job_id;
 
   if not found then
     raise exception 'job_lease_lost' using errcode = '40001';
@@ -234,6 +242,15 @@ begin
   select m.status into v_mission_status
   from public.missions m where m.id = v_job.mission_id
   for update;
+
+  select j.* into v_job
+  from public.mission_jobs j
+  where j.id = p_job_id and j.status = 'running' and j.lease_token = p_lease_token
+  for update;
+
+  if not found then
+    raise exception 'job_lease_lost' using errcode = '40001';
+  end if;
 
   if v_mission_status = 'completed' then
     update public.mission_jobs
@@ -281,10 +298,11 @@ declare
   v_mission_status text;
   v_delay_seconds integer;
 begin
-  select j.* into v_job
+  -- Read the immutable relationship first, then lock mission -> job.
+  -- Revalidate the lease after both locks have been acquired.
+  select j.mission_id into v_job.mission_id
   from public.mission_jobs j
-  where j.id = p_job_id and j.status = 'running' and j.lease_token = p_lease_token
-  for update;
+  where j.id = p_job_id;
 
   if not found then
     raise exception 'job_lease_lost' using errcode = '40001';
@@ -293,6 +311,15 @@ begin
   select m.status into v_mission_status
   from public.missions m where m.id = v_job.mission_id
   for update;
+
+  select j.* into v_job
+  from public.mission_jobs j
+  where j.id = p_job_id and j.status = 'running' and j.lease_token = p_lease_token
+  for update;
+
+  if not found then
+    raise exception 'job_lease_lost' using errcode = '40001';
+  end if;
 
   if v_mission_status in ('paused', 'cancelled', 'completed', 'failed', 'partial') then
     update public.mission_jobs
