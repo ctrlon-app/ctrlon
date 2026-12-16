@@ -10,7 +10,7 @@ Use Supabase Postgres as the durable source of truth for mission jobs, ownership
 
 The browser starts and observes work. Pause/cancel are not implemented in this slice. The browser is not the execution engine. Closing it must not stop a queued mission.
 
-Cloudflare Cron is preferred over Supabase Cron for this project because the Cloudflare account is connected, the domain is already managed there, and the scheduler does not depend on Supabase extension installation or pg_net. The Cron Worker performs only a small authenticated HTTP request; provider work remains in Vercel.
+Cloudflare Workflows are preferred over Supabase Cron for this project because the Cloudflare account is connected, the scheduler does not depend on Supabase extension installation or pg_net, and Workflows provide durable orchestration and retry history. Workflow steps perform only authenticated HTTP requests; provider work remains in Vercel.
 
 ## Observed infrastructure
 
@@ -18,7 +18,7 @@ Cloudflare Cron is preferred over Supabase Cron for this project because the Clo
 - ctrlon.app is an active Cloudflare zone with Cloudflare nameservers.
 - No Worker scripts, Workflows, Queues or D1 databases were present at the latest account inspection. No Cloudflare resource has been deployed by this feature branch.
 - Cloudflare account currently uses the Free website plan. Current Workers documentation lists a Workers Free tier with 100,000 requests/day, 100 Workers/account and 5 Cron Triggers/account. A one-minute trigger would use 1,440 scheduled invocations/day and the Worker performs one outbound request. This appears to fit documented free quotas, but account-specific Workers activation and dashboard eligibility remain unverified until a non-production deployment is tested.
-- Workers Free Workflows allow 10 ms active CPU per invocation, 3,000 steps/day, 100 concurrent instances/account, 1,024 steps/instance, 100,000 Workflow executions/day, 100 MB persisted state/instance and three-day completed-state retention. The Workflow performs only lightweight orchestration and network I/O. Cloudflare's published Workflow pricing includes step and storage charges from August 10, 2026; the Free allowance is finite, not an unlimited guarantee.
+- Workers Free Workflows include 10 ms active CPU per invocation, 3,000 steps/day, 100 concurrent instances/account, 1,024 steps/instance, 100,000 Workflow executions/day and 1 GB-month of persisted state. Completed instance state defaults to three-day retention on Workers Free. The Workflow performs only lightweight orchestration and network I/O. Cloudflare's published Workflow pricing includes step and storage charges from August 10, 2026; the Free allowance is finite, not an unlimited guarantee.
 - Supabase organization plan: Free.
 - Supabase pg_cron, pg_net and pgmq were available in the extension catalogue but not installed at inspection.
 - Supabase Vault and pgcrypto are installed.
@@ -27,7 +27,7 @@ Cloudflare Cron is preferred over Supabase Cron for this project because the Clo
 - Current executor is a bounded HTTP endpoint called repeatedly by the Mission Studio client. It resumes after reload but does not continue after the browser is closed.
 - Vercel's environment-variable inventory does not contain `CTRLON_WORKER_SECRET`; the service-role key remains Production-only. No secret has been provisioned for the new worker.
 
-Cloudflare Workflows are the durable orchestration engine. A Workflow schedule starts one orchestrator every five minutes, with a concurrency limit of one. Each instance processes up to 25 bounded stages, sleeps between claims, and exits when the queue is empty. Supabase remains the business-state source of truth; Cloudflare Workflow state stores orchestration progress and retry history. The initial cadence and batch size are deliberately conservative against the 3,000-step/day Free allowance.
+Cloudflare Workflows are the durable orchestration engine. A Workflow schedule starts one orchestrator every thirty minutes, with a concurrency limit of one. Each instance processes up to 25 bounded stages and exits when the queue is empty. Each provider stage is one durable step; the scheduled fallback consumes at most 1,200 steps/day at the configured batch ceiling. Supabase remains the business-state source of truth; Cloudflare Workflow state stores orchestration progress and retry history.
 
 ## Topology
 
