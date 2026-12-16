@@ -1,28 +1,31 @@
 # Durable Mission Execution Architecture
 
-Status: Architecture decision record; not enabled in production.
+Status: Architecture decision record; implementation in progress, not enabled in production.
 Baseline: main at b2db6fcda33ad59e185e4435d088733381a66eb9.
 Date: 2026-12-16.
 
 ## Decision
 
-Use a database-backed mission job queue and a scheduled server-side worker. Supabase Postgres is the source of truth for queue state, leases, checkpoints and events. Supabase Cron (pg_cron) invokes a protected Vercel Function through pg_net. The worker claims one job atomically, executes one bounded mission stage, persists the checkpoint, then acknowledges or requeues the job. The browser only starts, pauses, cancels and observes work. Closing it must not stop execution.
+Use Supabase Postgres as the durable source of truth for mission jobs, ownership, leases, retries, checkpoints and events. Cloudflare Workers Cron is the independent scheduler. It calls a protected Vercel worker endpoint, which claims one eligible job atomically, executes one bounded mission stage, persists its checkpoint and acknowledges or reschedules the job.
 
-Do not use a long-lived in-memory process, a browser polling loop as the execution engine, or a Vercel Cron schedule that may be too infrequent for useful mission progress.
+The browser starts, pauses, cancels and observes work. It is not the execution engine. Closing it must not stop a queued mission.
+
+Cloudflare Cron is preferred over Supabase Cron for this project because the Cloudflare account is connected, the domain is already managed there, and the scheduler does not depend on Supabase extension installation or pg_net. The Cron Worker performs only a small authenticated HTTP request; provider work remains in Vercel.
 
 ## Observed infrastructure
 
+- Cloudflare account authentication is verified.
+- ctrlon.app is an active Cloudflare zone with Cloudflare nameservers.
+- No Worker scripts were present at initial account inspection.
+- Cloudflare account currently uses the Free website plan. Do not infer Workers/Workflows billing eligibility solely from the website plan.
 - Supabase organization plan: Free.
-- pg_cron, pg_net and pgmq are available in the extension catalogue but are not installed.
+- Supabase pg_cron, pg_net and pgmq were available in the extension catalogue but not installed at inspection.
 - Supabase Vault and pgcrypto are installed.
-- No Supabase Edge Functions are deployed.
-- Existing durable mission state lives in missions, mission_steps and mission_events. workflow_runs is a separate workflow feature and is not the mission queue.
-- Vercel project API does not expose a reliable plan/quota detail.
+- No Supabase Edge Functions were deployed at inspection.
+- Existing mission state lives in missions, mission_steps and mission_events. workflow_runs is a separate workflow feature and is not the mission queue.
 - Current executor is a bounded HTTP endpoint called repeatedly by the Mission Studio client. It resumes after reload but does not continue after the browser is closed.
 
-Supabase docs describe Cron as pg_cron and scheduled HTTP invocation as pg_cron + pg_net. Supabase Queues is based on pgmq. The initial design uses an application-owned queue table to keep ownership, RLS and job state explicit; pgmq remains an option if queue volume later warrants it.
-
-The Supabase Free plan and this specific project must be checked for Cron eligibility, active-job limits and runtime/network quotas before enabling the scheduler. Extension catalogue availability alone is not proof that installation and scheduling are permitted.
+Cloudflare documents Cron Triggers and direct Cron schedules on Workflow bindings. This design deliberately starts with a simple Cron Worker calling the existing Vercel execution boundary; Cloudflare Workflows are not introduced yet. They would add a second durable orchestration system while Supabase already owns mission checkpoints and queue state. Revisit Workflows if long waits, branching, human approvals or execution duration outgrow the one-stage worker model.
 
 ## Topology
 
@@ -34,16 +37,17 @@ Mission Studio -- authenticated start/status/pause/cancel --> Next.js API
      |                                              missions / steps / events
      |                                              mission_jobs + RPCs
      |                                                        ^
-     |                                     pg_cron + pg_net   |
      |                                                        |
-     +-- status-only polling                       Vercel worker endpoint
-                                                  secret-authenticated
-                                                  service-role client
-                                                  claim -> one stage -> checkpoint
-                                                  acknowledge / requeue / retry
-                                                            |
-                                                            v
-                                                    OpenRouter / Tavily
+     |                                              Vercel worker endpoint
+     |                                              worker-secret authenticated
+     |                                              service-role Supabase client
+     |                                              claim -> one stage -> checkpoint
+     |                                              acknowledge / retry / backoff
+     |                                                        ^
+     |                                                        |
+     +-- status-only polling                       Cloudflare Cron Worker
+                                                  every minute (initial target)
+                                                  sends authenticated POST
 ```
 
 The scheduler is independent of the browser and user session. The worker never accepts an arbitrary mission ID from an unauthenticated caller; it claims eligible work from the database.
@@ -66,20 +70,20 @@ RLS is enabled with no browser policies. Revoke table access from anon and authe
 1. enqueue_mission_job(mission_id): authenticated RPC. Requires auth.uid(), verifies mission ownership and ready/resumable state, idempotently creates/reactivates one job, updates mission state and writes an event transactionally. Never accepts user_id from the caller.
 2. claim_next_mission_job(worker_id): service_role-only RPC. Uses FOR UPDATE SKIP LOCKED, claims one due job or reclaims an expired lease, increments attempts and issues a new random lease token.
 3. acknowledge_mission_job(job_id, lease_token, outcome): service_role-only RPC. Requires the exact current lease. Marks terminal jobs or requeues a non-terminal mission at a bounded future time.
-4. fail_mission_job(job_id, lease_token, error_code, retryable): service_role-only RPC. Requires the exact lease, applies bounded exponential backoff with jitter and a maximum delay, and fails after max_attempts. Store stable error codes, not raw provider responses or secrets.
+4. fail_mission_job(job_id, lease_token, error_code, retryable): service_role-only RPC. Requires the exact lease, applies bounded exponential backoff and a maximum delay, and fails after max_attempts. Store stable error codes, not raw provider responses or secrets.
 
 Every SECURITY DEFINER function must pin search_path, validate state/ownership, avoid dynamic SQL, and have narrowly scoped EXECUTE grants. A stale worker whose lease has been replaced cannot mutate job state.
 
 ## Worker contract
 
-- Authenticate using a high-entropy CTRLON_WORKER_SECRET stored encrypted in Vercel Production and in Supabase Vault for the scheduled request. Compare safely; never log it.
-- Use the existing Production-only Supabase service-role key. Never expose it to client code or Preview.
+- Cloudflare Cron Worker sends a fixed POST to the Vercel worker endpoint on the configured schedule. It contains no mission ID and has no database credentials.
+- Authenticate the request with a high-entropy CTRLON_WORKER_SECRET stored as a Cloudflare Worker secret and a Vercel Production environment variable. Never log it or commit it.
+- Use the existing Production-only Supabase service-role key in Vercel. Never expose it to client code or Preview.
 - Process one stage per invocation initially. The current mission executor has a 60-second route limit; do not stack several provider calls in one request.
 - A stage is one Tavily search, one model-assisted source review, or final report synthesis.
-- Persist the checkpoint before acknowledging or requeueing. Requeue a non-terminal mission for the next scheduler tick.
+- Persist the checkpoint before acknowledging or requeueing. Requeue a non-terminal mission for a later scheduler tick.
 - Worker endpoint has fixed timeout, bounded request body, no arbitrary job selector, no user-controlled URL and no arbitrary tool execution.
 - Keep the existing authenticated executor as an explicit manual recovery path during migration.
-- pg_net enqueueing an HTTP request is not proof of worker completion. Monitor cron run history, pg_net responses and Vercel logs.
 
 ## Delivery guarantees and failure model
 
@@ -106,18 +110,18 @@ The guarantee is durable at-least-once stage delivery, not universal exactly-onc
 
 Mission Studio displays queue state, last progress, next attempt, completed/total stages, retry count and a safe human-readable error. Provide manual retry for retryable terminal failures.
 
-Operations are inspectable through mission_jobs, mission_events, cron.job, cron.job_run_details, net._http_response (short-lived) and Vercel logs correlated by job ID, mission ID and lease ID. Never log secrets.
+Operations are inspectable through mission_jobs, mission_events, Vercel logs and Cloudflare Worker invocation logs. Correlate by job ID, mission ID and lease ID. Never log secrets.
 
 ## Rollout, one coordinated release
 
-1. Confirm Supabase Free plan Cron eligibility and project-specific limits. Confirm pg_cron and pg_net can be enabled. Do not silently upgrade or create paid infrastructure.
+1. Confirm Cloudflare Workers Cron eligibility, invocation limits and billing for this account; confirm the Vercel Production function can be invoked at the chosen cadence. Do not silently upgrade or create paid infrastructure.
 2. Build migration/RPCs and test ownership, RLS, concurrent claims, lease expiry, retry ceiling, pause/cancel and idempotent enqueue against a disposable database or branch.
-3. Build worker route, secret provisioning, queue-backed start/pause/cancel/status APIs and status-only Mission Studio polling.
+3. Build the Cloudflare Cron Worker, protected Vercel worker route, secret provisioning, queue-backed start/pause/cancel/status APIs and status-only Mission Studio polling.
 4. Keep manual execution as an explicit recovery path until queue processing is verified.
-5. Configure one scheduled tick using Vault-backed secrets. Verify a real scheduled HTTP invocation, worker claim, provider stage, checkpoint, requeue and completion.
+5. Configure one scheduled tick. Verify a real scheduled HTTP invocation, worker claim, provider stage, checkpoint, requeue and completion.
 6. Only then enable queue-backed mission start in Production. Deploy once after code, migrations and secrets are ready.
 
-If the current Free plan cannot provide a reliable scheduler, leave jobs queued and disclose the plan/worker dependency. Do not simulate background execution with browser polling or an unsuitable Vercel Cron cadence.
+If the current plan cannot provide a reliable scheduler at an acceptable cost, leave jobs queued and disclose the dependency. Do not simulate background execution with browser polling.
 
 ## Acceptance criteria
 
@@ -135,9 +139,9 @@ If the current Free plan cannot provide a reliable scheduler, leave jobs queued 
 
 ## Documentation references
 
-- https://supabase.com/docs/guides/queues
-- https://supabase.com/docs/guides/cron
-- https://supabase.com/docs/guides/functions/schedule-functions
-- https://supabase.com/docs/guides/database/extensions/pg_net
+- https://developers.cloudflare.com/workers/configuration/cron-triggers/
+- https://developers.cloudflare.com/workers/runtime-apis/handlers/scheduled/
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://developers.cloudflare.com/workflows/build/trigger-workflows/
 
-These describe supported primitives; actual project-level availability and quotas still require verification.
+These describe supported primitives; account-specific limits and costs must still be confirmed before activation.
