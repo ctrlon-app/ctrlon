@@ -46,6 +46,11 @@ export async function POST(
     .maybeSingle();
   if (!mission) return NextResponse.json({ error: "Mission nicht gefunden." }, { status: 404 });
   if (mission.status !== "ready" && mission.status !== "running") return NextResponse.json({ error: "Die Mission muss zuerst geplant sein." }, { status: 409 });
+  const { data: activeJobs, error: activeJobsError } = await supabase.rpc("list_my_mission_jobs", { p_mission_ids: [missionId] });
+  if (activeJobsError) return NextResponse.json({ error: "Der Ausführungsstatus konnte nicht geprüft werden." }, { status: 503 });
+  if ((activeJobs ?? []).some((job: { status: string }) => job.status === "queued" || job.status === "running")) {
+    return NextResponse.json({ error: "Diese Mission wird bereits über die Hintergrundwarteschlange ausgeführt.", code: "mission_queue_active" }, { status: 409 });
+  }
 
   const { data: step } = await supabase
     .from("mission_steps")
