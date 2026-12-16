@@ -77,21 +77,29 @@ begin
     raise exception 'mission_not_ready' using errcode = '22023';
   end if;
 
-  insert into public.mission_jobs (mission_id, user_id, status, available_at)
-  values (v_mission.id, v_user_id, 'queued', now())
-  on conflict (mission_id) where status in ('queued', 'running')
-  do update set
-    available_at = least(mission_jobs.available_at, excluded.available_at),
-    updated_at = now()
-  returning * into v_job;
+  -- The mission row lock serializes enqueue requests for this mission.
+  -- Reuse an active job without changing its retry backoff or emitting a
+  -- duplicate queue event. Create a fresh job only when none is active.
+  select * into v_job
+  from public.mission_jobs
+  where mission_id = v_mission.id and status in ('queued', 'running')
+  order by created_at desc
+  limit 1
+  for update;
+
+  if not found then
+    insert into public.mission_jobs (mission_id, user_id, status, available_at)
+    values (v_mission.id, v_user_id, 'queued', now())
+    returning * into v_job;
+
+    insert into public.mission_events (mission_id, user_id, event_type, payload)
+    values (v_mission.id, v_user_id, 'mission.execution.queued',
+      jsonb_build_object('job_id', v_job.id));
+  end if;
 
   update public.missions
   set status = 'running'
   where id = v_mission.id and user_id = v_user_id and status in ('ready', 'failed');
-
-  insert into public.mission_events (mission_id, user_id, event_type, payload)
-  values (v_mission.id, v_user_id, 'mission.execution.queued',
-    jsonb_build_object('job_id', v_job.id));
 
   return jsonb_build_object(
     'id', v_job.id,
