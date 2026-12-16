@@ -10,9 +10,9 @@
       "name": "ctrlon-mission-queue",
       "binding": "MISSION_QUEUE",
       "class_name": "MissionQueueWorkflow",
-      "schedules": ["*/30 * * * *"],
       "concurrency": { "limit": 1 }
     }
   ],
+  "triggers": { "crons": ["*/30 * * * *"] },
   "vars": { "CTRLON_WORKER_URL": "https://ctrlon.app/api/internal/mission-worker" }
 }
