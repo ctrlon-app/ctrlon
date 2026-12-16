@@ -10,7 +10,7 @@
       "name": "ctrlon-mission-queue",
       "binding": "MISSION_QUEUE",
       "class_name": "MissionQueueWorkflow",
-      "schedules": ["*/15 * * * *"],
+      "schedules": ["*/30 * * * *"],
       "concurrency": { "limit": 1 }
     }
   ],
