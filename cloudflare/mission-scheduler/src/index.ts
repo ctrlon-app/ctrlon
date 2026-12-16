@@ -49,7 +49,7 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
 
       if (result.status === "idle") return { status: "idle", processed };
       processed += 1;
-      if (index < MAX_STAGES_PER_RUN - 1) await step.sleep("queue cooldown " + (index + 1), "5 seconds");
+      // Each network stage is one durable step; no extra sleep steps are consumed.
     }
 
     return { status: "batch_limit_reached", processed };
