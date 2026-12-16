@@ -102,26 +102,23 @@ begin
     raise exception 'invalid_worker_id' using errcode = '22023';
   end if;
 
-  update public.mission_jobs
-  set status = 'failed',
-      last_error_code = 'lease_expired_retry_limit',
-      last_error_at = now(),
-      lease_token = null,
-      lease_expires_at = null,
-      updated_at = now()
-  where status = 'running'
-    and lease_expires_at < now()
-    and attempt_count >= max_attempts;
-
+  with exhausted as (
+    update public.mission_jobs
+    set status = 'failed',
+        last_error_code = 'lease_expired_retry_limit',
+        last_error_at = now(),
+        lease_token = null,
+        lease_expires_at = null,
+        updated_at = now()
+    where status = 'running'
+      and lease_expires_at < now()
+      and attempt_count >= max_attempts
+    returning mission_id
+  )
   update public.missions m
   set status = 'failed'
   where m.status = 'running'
-    and exists (
-      select 1 from public.mission_jobs j
-      where j.mission_id = m.id
-        and j.status = 'failed'
-        and j.last_error_code = 'lease_expired_retry_limit'
-    );
+    and m.id in (select mission_id from exhausted);
 
   select j.* into v_job
   from public.mission_jobs j
@@ -191,7 +188,7 @@ begin
     where id = v_job.id returning * into v_job;
   elsif v_mission_status in ('cancelled', 'failed', 'partial') then
     update public.mission_jobs
-    set status = case when v_mission_status = 'cancelled' then 'cancelled' else 'failed' end,
+    set status = case when v_mission_status = 'cancelled' then 'cancelled' else 'completed' end,
         last_error_code = case when v_mission_status = 'paused' then 'mission_paused' else last_error_code end,
         lease_token = null, lease_expires_at = null, updated_at = now()
     where id = v_job.id returning * into v_job;
