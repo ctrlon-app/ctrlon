@@ -1,6 +1,6 @@
 # CTRLON Mission Orchestrator
 
-Cloudflare Workflows owns durable orchestration. A scheduled Workflow starts every fifteen minutes, processes up to 25 bounded mission stages, exits when the Supabase-backed queue is empty. Workflow state, retries and execution history are persisted by Cloudflare. The browser is not involved in execution.
+Cloudflare Workflows owns durable orchestration. A scheduled Workflow starts every thirty minutes, processes up to 25 bounded mission stages, exits when the Supabase-backed queue is empty. Workflow state, retries and execution history are persisted by Cloudflare. The browser is not involved in execution.
 
 Supabase remains the source of truth for users, missions, mission steps, queue ownership, leases, checkpoints and audit events. Vercel currently executes one bounded stage through a protected server-side endpoint. Cloudflare owns the durable lifecycle and scheduling; it does not duplicate mission data.
 
@@ -27,7 +27,7 @@ Set the matching value in Vercel Production through its secure environment-varia
 
 ## Free-plan operating envelope
 
-The initial schedule is one Workflow instance every fifteen minutes, with at most 25 stage calls per instance. The 15-minute cadence allows 96 scheduled instances/day; at 25 steps each, the nominal ceiling is 2,400 steps/day, leaving headroom below the 3,000-step Free allowance. Cloudflare Workers Free currently includes 3,000 Workflow steps/day, 100 concurrent instances/account, 1,024 steps/instance, 10 ms active CPU per invocation, 100,000 Workflow executions/day, 100 MB persisted state/instance and three-day completed-state retention. The 3,000-step daily allowance is the practical initial ceiling to monitor. A run that reaches the 25-stage batch limit is picked up by a later scheduled instance.
+The initial schedule is one Workflow instance every fifteen minutes, with at most 25 stage calls per instance. The 30-minute fallback cadence creates 48 scheduled instances/day. The scheduled fallback is deliberately limited to one queue claim per instance, leaving most of the 3,000-step daily Free allowance for event-triggered mission runs. Cloudflare Workers Free currently includes 3,000 Workflow steps/day, 100 concurrent instances/account, 1,024 steps/instance, 10 ms active CPU per invocation, 100,000 Workflow executions/day, 100 MB persisted state/instance and three-day completed-state retention. The 3,000-step daily allowance is the practical initial ceiling to monitor. A run that reaches the 25-stage batch limit is picked up by a later scheduled instance.
 
 Workflow steps perform network I/O to Vercel; active CPU in this Worker is intentionally minimal. Vercel remains bounded by its 60-second route duration. If the Cloudflare 10 ms CPU budget proves insufficient in real invocation telemetry, do not silently upgrade; measure and redesign the orchestration step first.
 
