@@ -119,7 +119,7 @@ export async function POST(
     const previousContext = mission.input_context && typeof mission.input_context === "object"
       ? mission.input_context as Record<string, unknown>
       : {};
-    const { error: updateError } = await supabase
+    const { data: updatedMission, error: updateError } = await supabase
       .from("missions")
       .update({
         status: "ready",
@@ -132,7 +132,27 @@ export async function POST(
         },
       })
       .eq("id", mission.id)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .eq("status", "draft")
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !updatedMission) {
+      // Compensate for the non-transactional step insert. Without this cleanup,
+      // a draft mission could be left with steps and become impossible to re-plan.
+      const { error: cleanupError } = await supabase
+        .from("mission_steps")
+        .delete()
+        .eq("mission_id", mission.id)
+        .in("position", steps.map((step) => step.position));
+
+      return NextResponse.json({
+        error: cleanupError
+          ? "Der Missionsstatus konnte nicht gesetzt werden. Die gespeicherten Schritte konnten ebenfalls nicht vollständig zurückgerollt werden."
+          : "Der Missionsstatus konnte nicht gesetzt werden. Die neu angelegten Schritte wurden zurückgerollt.",
+        code: cleanupError ? "planning_rollback_failed" : "planning_state_update_failed",
+      }, { status: 500 });
+    }
 
     const { error: eventError } = await supabase.from("mission_events").insert({
       mission_id: mission.id,
@@ -143,13 +163,11 @@ export async function POST(
 
     return NextResponse.json({
       missionId: mission.id,
-      status: updateError ? "draft" : "ready",
+      status: "ready",
       model: freeModel.id,
       stepsCreated: steps.length,
       successCriteria: parsed.data.successCriteria,
-      warning: updateError
-        ? "Der Plan wurde gespeichert, aber der Missionsstatus konnte nicht aktualisiert werden."
-        : eventError ? "Der Plan wurde gespeichert, das Ereignisprotokoll konnte jedoch nicht ergänzt werden." : undefined,
+      warning: eventError ? "Der Plan wurde gespeichert, das Ereignisprotokoll konnte jedoch nicht ergänzt werden." : undefined,
     }, { status: 201 });
   } catch (caught) {
     if (caught instanceof AIProviderError) {
