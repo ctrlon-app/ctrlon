@@ -24,6 +24,8 @@ create table public.missions (
   status text not null,
   updated_at timestamptz not null default now()
 );
+grant all on public.missions to service_role;
+
 create table public.mission_events (
   id uuid primary key default gen_random_uuid(),
   mission_id uuid not null references public.missions(id) on delete cascade,
@@ -33,7 +35,9 @@ create table public.mission_events (
   created_at timestamptz not null default now()
 );
 
-\ir supabase/migrations/202612160001_durable_mission_jobs.sql
+grant all on public.mission_events to service_role;
+
+\\ir supabase/migrations/202612160001_durable_mission_jobs.sql
 
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
