@@ -6,7 +6,7 @@ create table if not exists public.mission_jobs (
   mission_id uuid not null references public.missions(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   status text not null default 'queued'
-    check (status in ('queued', 'running', 'completed', 'failed', 'cancelled')),
+    check (status in ('queued', 'running', 'paused', 'completed', 'failed', 'cancelled')),
   available_at timestamptz not null default now(),
   attempt_count integer not null default 0 check (attempt_count >= 0),
   max_attempts integer not null default 12 check (max_attempts between 1 and 50),
@@ -98,6 +98,27 @@ begin
     raise exception 'invalid_worker_id' using errcode = '22023';
   end if;
 
+  update public.mission_jobs
+  set status = 'failed',
+      last_error_code = 'lease_expired_retry_limit',
+      last_error_at = now(),
+      lease_token = null,
+      lease_expires_at = null,
+      updated_at = now()
+  where status = 'running'
+    and lease_expires_at < now()
+    and attempt_count >= max_attempts;
+
+  update public.missions m
+  set status = 'failed'
+  where m.status = 'running'
+    and exists (
+      select 1 from public.mission_jobs j
+      where j.mission_id = m.id
+        and j.status = 'failed'
+        and j.last_error_code = 'lease_expired_retry_limit'
+    );
+
   select j.* into v_job
   from public.mission_jobs j
   join public.missions m on m.id = j.mission_id
@@ -160,7 +181,11 @@ begin
     set status = 'completed', completed_at = now(), lease_token = null,
         lease_expires_at = null, updated_at = now()
     where id = v_job.id returning * into v_job;
-  elsif v_mission_status in ('paused', 'cancelled', 'failed', 'partial') then
+  elsif v_mission_status = 'paused' then
+    update public.mission_jobs
+    set status = 'paused', lease_token = null, lease_expires_at = null, updated_at = now()
+    where id = v_job.id returning * into v_job;
+  elsif v_mission_status in ('cancelled', 'failed', 'partial') then
     update public.mission_jobs
     set status = case when v_mission_status = 'cancelled' then 'cancelled' else 'failed' end,
         last_error_code = case when v_mission_status = 'paused' then 'mission_paused' else last_error_code end,
@@ -210,7 +235,7 @@ begin
     set status = case
           when v_mission_status = 'completed' then 'completed'
           when v_mission_status = 'cancelled' then 'cancelled'
-          else 'failed'
+          else 'paused'
         end,
         lease_token = null, lease_expires_at = null, updated_at = now(),
         completed_at = case when v_mission_status = 'completed' then now() else completed_at end
