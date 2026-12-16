@@ -37,7 +37,7 @@ create table public.mission_events (
 
 grant all on public.mission_events to service_role;
 
-\\ir supabase/migrations/202612160001_durable_mission_jobs.sql
+\ir supabase/migrations/202612160001_durable_mission_jobs.sql
 
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
