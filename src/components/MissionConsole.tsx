@@ -267,7 +267,7 @@ export default function MissionConsole() {
                   </div> : null}
                   {!mission.execution_job || (mission.execution_job.status !== "queued" && mission.execution_job.status !== "running") ? !step.output?.research && (step.status === "pending" || step.status === "ready" || step.status === "running") ? <button type="button" onClick={() => void runResearch(mission.id, step.id)} disabled={researchStepId === step.id} className="mt-3 rounded-lg border border-violet-300/20 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-violet-300/10 disabled:opacity-60">
                     {researchStepId === step.id ? "Recherche läuft …" : step.status === "running" ? "Laufende Recherche prüfen / wiederaufnehmen" : "Recherche für Schritt starten"}
-                  </button> : null}
+                  </button> : null : null}
                   {!mission.execution_job || (mission.execution_job.status !== "queued" && mission.execution_job.status !== "running") ? step.output?.research && step.verification?.status !== "model_reviewed" ? <button type="button" onClick={() => void verifyResearch(mission.id, step.id)} disabled={verifyingStepId === step.id} className="mt-3 rounded-lg border border-emerald-300/20 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-60">
                     {verifyingStepId === step.id ? "Quellen werden geprüft …" : "Quellenprüfung starten"}
                   </button> : null : null}
