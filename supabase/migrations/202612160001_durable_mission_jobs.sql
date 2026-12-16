@@ -89,6 +89,28 @@ begin
 end;
 $;
 
+create or replace function public.list_my_mission_jobs(p_mission_ids uuid[])
+returns table (
+  mission_id uuid,
+  status text,
+  available_at timestamptz,
+  attempt_count integer,
+  last_error_code text,
+  last_error_at timestamptz,
+  updated_at timestamptz
+)
+language sql
+security definer
+set search_path = pg_catalog, public
+as $
+  select j.mission_id, j.status, j.available_at, j.attempt_count,
+         j.last_error_code, j.last_error_at, j.updated_at
+  from public.mission_jobs j
+  where j.user_id = auth.uid()
+    and j.mission_id = any(coalesce(p_mission_ids, '{}'::uuid[]))
+  order by j.updated_at desc;
+$;
+
 create or replace function public.claim_next_mission_job(p_worker_id text)
 returns public.mission_jobs
 language plpgsql
@@ -272,6 +294,9 @@ $$;
 
 revoke all on function public.enqueue_mission_job(uuid) from public, anon;
 grant execute on function public.enqueue_mission_job(uuid) to authenticated;
+
+revoke all on function public.list_my_mission_jobs(uuid[]) from public, anon;
+grant execute on function public.list_my_mission_jobs(uuid[]) to authenticated;
 
 revoke all on function public.claim_next_mission_job(text) from public, anon, authenticated;
 grant execute on function public.claim_next_mission_job(text) to service_role;
