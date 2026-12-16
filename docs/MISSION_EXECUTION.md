@@ -10,7 +10,7 @@ The branch `architecture/durable-mission-worker` contains the implementation in 
 
 1. An authenticated user enqueues a ready or resumable mission through `POST /api/missions/:id/queue`.
 2. Supabase stores one active `mission_jobs` row per mission. Ownership is derived from the authenticated mission, never supplied by the browser.
-3. Cloudflare Cron calls `POST /api/internal/mission-worker` on a fixed schedule. The Cron Worker has no database credentials.
+3. The queue API triggers a Cloudflare Workflow immediately after enqueue. A 30-minute scheduled recovery sweep catches missed triggers. Cloudflare has no database credentials.
 4. The Vercel worker claims one due job using a service-role-only RPC and a lease token.
 5. The existing bounded mission executor performs one stage using the job lease, then the worker acknowledges or schedules a retry.
 6. Mission Studio only displays persisted state and polls while an active job exists. Closing the page does not cancel the job.
