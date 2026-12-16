@@ -30,4 +30,4 @@ The queue uses atomic claims, expiring leases, bounded retries and a retry ceili
 
 ## Rollout status
 
-The background queue, RPC migration, protected worker routes and Cloudflare scheduler source are on the feature branch only. They are not deployed or enabled in Production. The Supabase migration has not been applied, Cloudflare Worker has not been deployed, and no worker secret has been provisioned. Do not describe the application as background-autonomous until a closed-browser end-to-end production test succeeds.
+The background queue, RPC migration, protected worker routes and Cloudflare Workflow source are on the feature branch. The Cloudflare Worker and EU Workflow have been provisioned, and the protected workers.dev endpoint is enabled. The shared worker secret is not configured, the Supabase migration has not been applied, and the Vercel production worker route is not deployed. The Workflow has no active schedule yet. Do not describe the application as background-autonomous until a closed-browser end-to-end production test succeeds.
