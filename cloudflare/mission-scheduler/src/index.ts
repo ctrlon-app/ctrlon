@@ -15,6 +15,7 @@ const MAX_STAGES_PER_RUN = 25;
 const STEP_TIMEOUT = "70 seconds";
 
 async function hasValidSecret(request: Request, expected: string): Promise<boolean> {
+  if (!expected) return false;
   const supplied = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
   if (!supplied || supplied.length !== expected.length) return false;
   const encoder = new TextEncoder();
