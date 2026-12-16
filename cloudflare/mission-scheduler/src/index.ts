@@ -21,11 +21,14 @@ async function triggerMissionWorker(env: Env): Promise<void> {
   }
 }
 
+type CronController = { scheduledTime: number; cron: string };
+type WorkerContext = { waitUntil(promise: Promise<unknown>): void };
+
 export default {
   async scheduled(
-    _controller: ScheduledController,
+    _controller: CronController,
     env: Env,
-    context: ExecutionContext,
+    context: WorkerContext,
   ): Promise<void> {
     context.waitUntil(triggerMissionWorker(env));
   },
@@ -33,4 +36,4 @@ export default {
   async fetch(): Promise<Response> {
     return new Response("CTRLON mission scheduler is active.", { status: 200 });
   },
-} satisfies ExportedHandler<Env>;
+};
