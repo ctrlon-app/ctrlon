@@ -60,7 +60,7 @@ The scheduler is independent of the browser and user session. The worker never a
 Add public.mission_jobs with:
 - id UUID primary key; mission_id UUID FK; user_id UUID copied from mission.
 - status: queued, running, paused, completed, failed, cancelled.
-- available_at; attempt_count; max_attempts; last_error_code; last_error_at.
+- available_at; attempt_count (worker claims, including successful stage progression); max_attempts (30 claims by default); last_error_code; last_error_at.
 - lease_token; lease_expires_at; claimed_at; worker_id.
 - created_at; updated_at; completed_at.
 
@@ -104,6 +104,7 @@ The guarantee is durable at-least-once stage delivery, not universal exactly-onc
 
 - Preserve exact-zero-price model selection; never use paid fallback.
 - Preserve Tavily's per-mission search cap and add per-job attempt caps.
+- The plan allows at most eight steps. A normal mission can require up to 17 worker claims (search + review per step, then report synthesis); a 12-claim ceiling would incorrectly fail a healthy mission. The queue therefore defaults to 30 total claims per job, with a hard schema ceiling of 50. Add a separate failure counter before increasing this ceiling or supporting longer missions.
 - Add mission budgets for stage count, provider request count, wall time and retries.
 - No arbitrary plugin execution, OAuth actions, external writes or user-impacting side effects in this worker.
 - autonomy_level is a preference, not permission to bypass controls.
@@ -111,7 +112,7 @@ The guarantee is durable at-least-once stage delivery, not universal exactly-onc
 
 ## Observability
 
-Mission Studio displays queue state, last progress, next attempt, completed/total stages, retry count and a safe human-readable error. Provide manual retry for retryable terminal failures.
+Mission Studio displays queue state, last progress, next attempt, completed/total stages, total worker claims and a safe human-readable error. Provide manual retry for retryable terminal failures.
 
 Operations are inspectable through mission_jobs, mission_events, Vercel logs and Cloudflare Worker invocation logs. Correlate by job ID, mission ID and lease ID. Never log secrets.
 
