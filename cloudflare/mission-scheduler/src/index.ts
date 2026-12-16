@@ -72,6 +72,22 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
 }
 
 export default {
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil((async () => {
+      const response = await fetch(env.CTRLON_WORKER_URL, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + env.CTRLON_WORKER_SECRET,
+          "content-type": "application/json",
+        },
+        body: "{}",
+        signal: AbortSignal.timeout(65_000),
+      });
+      if (!response.ok && response.status !== 204) {
+        throw new Error("Mission recovery worker returned HTTP " + response.status);
+      }
+    })());
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
     if (!await hasValidSecret(request, env.CTRLON_WORKER_SECRET)) {
