@@ -38,7 +38,7 @@ revoke all on public.mission_jobs from anon, authenticated;
 grant all on public.mission_jobs to service_role;
 
 create or replace function public.enqueue_mission_job(p_mission_id uuid)
-returns public.mission_jobs
+returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public
@@ -81,9 +81,13 @@ begin
   values (v_mission.id, v_user_id, 'mission.execution.queued',
     jsonb_build_object('job_id', v_job.id));
 
-  return v_job;
+  return jsonb_build_object(
+    'id', v_job.id,
+    'status', v_job.status,
+    'available_at', v_job.available_at
+  );
 end;
-$$;
+$;
 
 create or replace function public.claim_next_mission_job(p_worker_id text)
 returns public.mission_jobs
