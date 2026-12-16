@@ -12,6 +12,7 @@ create table if not exists public.mission_jobs (
   max_attempts integer not null default 12 check (max_attempts between 1 and 50),
   last_error_code text,
   last_error_at timestamptz,
+  retryable boolean not null default true,
   lease_token uuid,
   lease_expires_at timestamptz,
   claimed_at timestamptz,
@@ -47,6 +48,7 @@ declare
   v_user_id uuid := auth.uid();
   v_mission public.missions%rowtype;
   v_job public.mission_jobs%rowtype;
+  v_previous_retryable boolean;
 begin
   if v_user_id is null then
     raise exception 'authentication_required' using errcode = '28000';
@@ -61,7 +63,17 @@ begin
     raise exception 'mission_not_found' using errcode = 'P0002';
   end if;
 
-  if v_mission.status not in ('ready', 'running') then
+  if v_mission.status = 'failed' then
+    select j.retryable into v_previous_retryable
+    from public.mission_jobs j
+    where j.mission_id = v_mission.id and j.status = 'failed'
+    order by j.updated_at desc
+    limit 1;
+
+    if coalesce(v_previous_retryable, false) is not true then
+      raise exception 'mission_not_retryable' using errcode = '22023';
+    end if;
+  elsif v_mission.status not in ('ready', 'running') then
     raise exception 'mission_not_ready' using errcode = '22023';
   end if;
 
@@ -75,7 +87,7 @@ begin
 
   update public.missions
   set status = 'running'
-  where id = v_mission.id and user_id = v_user_id and status = 'ready';
+  where id = v_mission.id and user_id = v_user_id and status in ('ready', 'failed');
 
   insert into public.mission_events (mission_id, user_id, event_type, payload)
   values (v_mission.id, v_user_id, 'mission.execution.queued',
@@ -274,14 +286,14 @@ begin
     set status = 'queued',
         available_at = now() + make_interval(secs => v_delay_seconds),
         last_error_code = left(coalesce(p_error_code, 'execution_failed'), 100),
-        last_error_at = now(), lease_token = null, lease_expires_at = null,
+        last_error_at = now(), retryable = true, lease_token = null, lease_expires_at = null,
         updated_at = now()
     where id = v_job.id returning * into v_job;
   else
     update public.mission_jobs
     set status = 'failed',
         last_error_code = left(coalesce(p_error_code, 'execution_failed'), 100),
-        last_error_at = now(), lease_token = null, lease_expires_at = null,
+        last_error_at = now(), retryable = false, lease_token = null, lease_expires_at = null,
         updated_at = now()
     where id = v_job.id returning * into v_job;
 
