@@ -16,7 +16,7 @@ Cloudflare Workflows are preferred over Supabase Cron for this project because t
 
 - Cloudflare account authentication is verified.
 - ctrlon.app is an active Cloudflare zone with Cloudflare nameservers.
-- No Worker scripts, Workflows, Queues or D1 databases were present at the latest account inspection. No Cloudflare resource has been deployed by this feature branch.
+- Cloudflare Worker `ctrlon-mission-orchestrator` is deployed on the `ctrlonapp.workers.dev` subdomain. Workflow `ctrlon-mission-queue` exists in the EU jurisdiction, with concurrency 1 and a 25-step cap. Its protected endpoint is enabled; no shared secret is configured yet and no recurring schedule is active.
 - Cloudflare account currently uses the Free website plan. Current Workers documentation lists a Workers Free tier with 100,000 requests/day, 100 Workers/account and 5 Cron Triggers/account. A one-minute trigger would use 1,440 scheduled invocations/day and the Worker performs one outbound request. This appears to fit documented free quotas, but account-specific Workers activation and dashboard eligibility remain unverified until a non-production deployment is tested.
 - Workers Free Workflows include 10 ms active CPU per invocation, 3,000 steps/day, 100 concurrent instances/account, 1,024 steps/instance, 100,000 Workflow executions/day and 1 GB-month of persisted state. Completed instance state defaults to three-day retention on Workers Free. The Workflow performs only lightweight orchestration and network I/O. Cloudflare's published Workflow pricing includes step and storage charges from August 10, 2026; the Free allowance is finite, not an unlimited guarantee.
 - Supabase organization plan: Free.
@@ -25,7 +25,7 @@ Cloudflare Workflows are preferred over Supabase Cron for this project because t
 - No Supabase Edge Functions were deployed at inspection.
 - Existing mission state lives in missions, mission_steps and mission_events. workflow_runs is a separate workflow feature and is not the mission queue.
 - Current executor is a bounded HTTP endpoint called repeatedly by the Mission Studio client. It resumes after reload but does not continue after the browser is closed.
-- Vercel's environment-variable inventory does not contain `CTRLON_WORKER_SECRET`; the service-role key remains Production-only. No secret has been provisioned for the new worker.
+- Vercel Production has `CTRLON_SCHEDULER_URL` configured. `CTRLON_WORKER_SECRET` is still missing on both Vercel and Cloudflare. The service-role key remains Production-only.
 
 Cloudflare Workflows are the durable orchestration engine. An enqueue request creates a deterministic Workflow instance immediately, with a concurrency limit of one. Event-triggered instances process up to 25 bounded stages and exit when the queue is empty. A 30-minute schedule is a recovery sweep and performs one claim per instance, consuming 48 steps/day. Supabase remains the business-state source of truth; Cloudflare Workflow state stores orchestration progress and retry history.
 
@@ -118,11 +118,11 @@ Operations are inspectable through mission_jobs, mission_events, Vercel logs and
 
 ## Rollout, one coordinated release
 
-1. Confirm Cloudflare Workflows eligibility, invocation limits and billing for this account; activate a `workers.dev` subdomain for the protected event endpoint. Do not silently upgrade or create paid infrastructure. Workflows are documented on Workers Free, but account-specific activation and actual invocation behavior remain unverified.
+1. Confirm Cloudflare Workflows eligibility, invocation limits and billing for this account. The `workers.dev` subdomain and Workflow have been provisioned on the Free account; no paid upgrade was made.
 2. Build migration/RPCs and test ownership, RLS, concurrent claims, lease expiry, retry ceiling, terminal-state reconciliation and idempotent enqueue against a disposable database or branch. A paid Supabase branch was declined; use free static checks until an approved isolated database is available.
-3. Build the Cloudflare Workflow, synchronous protected Vercel worker route, secret provisioning, queue-backed start/status APIs and status-only Mission Studio polling. Pause/cancel controls and their state transitions remain a separate required slice before those states are exposed in the UI.
+3. Deploy the synchronous protected Vercel worker route and queue-backed start/status APIs, configure the shared worker secret, then enable the Cloudflare Workflow's 30-minute recovery schedule. Pause/cancel controls and their state transitions remain a separate required slice before those states are exposed in the UI.
 4. Keep manual execution as an explicit recovery path until queue processing is verified.
-5. Configure one scheduled tick. Verify a real scheduled HTTP invocation, worker claim, provider stage, checkpoint, requeue and completion.
+5. Enable the 30-minute recovery sweep. Verify a real event-triggered invocation, scheduled recovery, worker claim, provider stage, checkpoint, requeue and completion.
 6. Only then enable queue-backed mission start in Production. Deploy once after code, migrations and secrets are ready.
 
 If the current plan cannot provide a reliable scheduler at an acceptable cost, leave jobs queued and disclose the dependency. Do not simulate background execution with browser polling.
