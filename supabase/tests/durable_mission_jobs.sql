@@ -67,6 +67,9 @@ begin
   if (select count(*) from public.mission_jobs where mission_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 1 then
     raise exception 'enqueue created duplicate active jobs';
   end if;
+  if (select count(*) from public.mission_events where mission_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and event_type='mission.execution.queued') <> 1 then
+    raise exception 'idempotent enqueue emitted duplicate queue events';
+  end if;
 end $;
 
 -- A different user cannot enqueue or inspect the first user's job.
