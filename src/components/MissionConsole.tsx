@@ -9,6 +9,7 @@ type Mission = {
   status: string;
   autonomy_level: string;
   created_at: string;
+  execution_job?: { status: string; available_at: string; attempt_count: number; last_error_code?: string | null; last_error_at?: string | null } | null;
   result?: { title: string; executiveSummary: string; reportMarkdown: string; keyFindings: string[]; sourceUrls: string[]; limitations: string[]; generatedAt: string; sourceCount: number; verificationNotice: string } | null;
   input_context?: { planning?: { success_criteria?: string[]; model?: string } };
   mission_steps?: Array<{
@@ -29,7 +30,7 @@ type Mission = {
 };
 
 const statusLabel: Record<string, string> = {
-  draft: "Entwurf", planning: "Planung", ready: "Bereit", running: "Läuft",
+  draft: "Entwurf", planning: "Planung", ready: "Bereit", running: "Läuft", queued: "Warteschlange",
   paused: "Pausiert", completed: "Abgeschlossen", partial: "Teilweise erledigt",
   failed: "Fehlgeschlagen", cancelled: "Abgebrochen", pending: "Offen", blocked: "Blockiert", skipped: "Übersprungen",
 };
@@ -117,33 +118,15 @@ export default function MissionConsole() {
   async function executeMission(missionId: string) {
     setExecutingId(missionId);
     setError("");
-    setNotice("CTRLON arbeitet den Missionsplan Schritt für Schritt ab. Der Fortschritt wird laufend gespeichert.");
+    setNotice("Mission wird in die Hintergrundwarteschlange aufgenommen. Sie läuft unabhängig davon weiter, ob diese Seite geöffnet bleibt.");
     try {
-      let claimConflicts = 0;
-      for (let attempt = 0; attempt < 24; attempt += 1) {
-        const response = await fetch(`/api/missions/${missionId}/execute`, { method: "POST" });
-        const data = await response.json();
-        if (response.status === 409 && (data.code === "step_claimed" || data.code === "report_claimed")) {
-          claimConflicts += 1;
-          if (claimConflicts >= 5) throw new Error("Ein anderer Ausführungslauf hält die Mission noch gesperrt. CTRLON hat nach fünf Warteversuchen abgebrochen. Bitte später fortsetzen.");
-          await new Promise((resolve) => window.setTimeout(resolve, 1500));
-          continue;
-        }
-        if (!response.ok) throw new Error(data.error ?? "Die Mission konnte nicht weiter ausgeführt werden.");
-        if (data.status === "completed") {
-          setNotice("Mission abgeschlossen. Der Abschlussbericht wurde gespeichert.");
-          await load();
-          return;
-        }
-        const progress = data.progress;
-        setNotice(data.status === "research_completed"
-          ? `Recherche für „${data.stepTitle}“ gespeichert. Quellenprüfung folgt …`
-          : `Mission läuft: ${progress?.completed ?? 0} von ${progress?.total ?? "?"} Arbeitsschritten abgeschlossen.`);
-        await load();
-      }
-      throw new Error("Die Mission benötigt weitere Ausführungsschritte. Klicke erneut auf „Fortsetzen“, um an der gespeicherten Stelle weiterzuarbeiten.");
+      const response = await fetch(`/api/missions/${missionId}/queue`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Die Mission konnte nicht eingereiht werden.");
+      setNotice("Mission eingereiht. CTRLON führt sie serverseitig aus und speichert jeden Fortschritt.");
+      await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Die Mission konnte nicht ausgeführt werden.");
+      setError(caught instanceof Error ? caught.message : "Die Mission konnte nicht gestartet werden.");
       await load();
     } finally {
       setExecutingId(null);
@@ -165,6 +148,22 @@ export default function MissionConsole() {
       active = false;
     };
   }, []);
+
+  const hasActiveMissions = missions.some((mission) =>
+    mission.status === "running" ||
+    mission.execution_job?.status === "queued" ||
+    mission.execution_job?.status === "running"
+  );
+
+  useEffect(() => {
+    if (!hasActiveMissions) return;
+    const interval = window.setInterval(() => {
+      void fetchMissions()
+        .then(setMissions)
+        .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Status konnte nicht aktualisiert werden."));
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [hasActiveMissions]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -278,10 +277,10 @@ export default function MissionConsole() {
               {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void createPlan(mission.id)} disabled={planningId === mission.id} className="mt-4 rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
                 {planningId === mission.id ? "Plan wird erstellt …" : "Arbeitsplan erstellen"}
               </button> : null}
-              {(mission.status === "ready" || mission.status === "running") && mission.mission_steps?.length ? <button type="button" onClick={() => void executeMission(mission.id)} disabled={executingId === mission.id} className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-60">
-                {executingId === mission.id ? "CTRLON arbeitet …" : mission.status === "running" ? "Mission fortsetzen" : "Mission autonom ausführen"}
+              {(mission.status === "ready" || mission.status === "running") && mission.mission_steps?.length ? <button type="button" onClick={() => void executeMission(mission.id)} disabled={executingId === mission.id || mission.execution_job?.status === "queued" || mission.execution_job?.status === "running"} className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-60">
+                {executingId === mission.id ? "Wird eingereiht …" : mission.execution_job?.status === "queued" || mission.execution_job?.status === "running" ? "Hintergrundausführung aktiv" : mission.status === "running" ? "Hintergrundausführung starten" : "Im Hintergrund ausführen"}
               </button> : null}
-              {executingId === mission.id ? <p className="mt-2 text-xs text-emerald-200/70">Jeder Arbeitsschritt wird einzeln gespeichert. Bei Unterbrechung kann die Mission fortgesetzt werden.</p> : null}
+              {mission.execution_job?.status === "queued" || mission.execution_job?.status === "running" ? <p className="mt-2 text-xs text-emerald-200/70">Hintergrundausführung aktiv. Die Seite kann geschlossen werden; der Fortschritt wird serverseitig gespeichert.</p> : null}
               {mission.result ? <div className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-200">Abschlussbericht</p>
                 <h4 className="mt-2 text-lg font-semibold text-white">{mission.result.title}</h4>
