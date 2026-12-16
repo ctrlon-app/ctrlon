@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { AIProviderError, createOpenRouterCompletion, listOpenRouterModels } from "@/lib/ai/openrouter";
 
 const requestSchema = z.object({ stepId: z.string().uuid() });
+const LEASE_DURATION_MS = 90_000;
 const reviewSchema = z.object({
   summary: z.string().trim().min(1).max(1200),
   findings: z.array(z.object({
@@ -47,7 +49,7 @@ export async function POST(
 
   const { data: step } = await supabase
     .from("mission_steps")
-    .select("id,title,description,status,output")
+    .select("id,title,description,status,output,verification,started_at")
     .eq("id", parsed.data.stepId)
     .eq("mission_id", mission.id)
     .maybeSingle();
@@ -60,6 +62,41 @@ export async function POST(
   } | undefined;
   if (!research?.results?.length) {
     return NextResponse.json({ error: "Für diesen Schritt liegen keine Recherchequellen zur Prüfung vor." }, { status: 409 });
+  }
+  const existingVerification = step.verification && typeof step.verification === "object"
+    ? step.verification as Record<string, unknown>
+    : {};
+  if (existingVerification.status === "model_reviewed") {
+    return NextResponse.json({ error: "Dieser Arbeitsschritt wurde bereits geprüft.", code: "step_already_reviewed" }, { status: 409 });
+  }
+
+  // Claim the verification pass atomically. A stale running claim can be
+  // recovered after a function timeout without allowing two live reviewers.
+  const leaseToken = randomUUID();
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - LEASE_DURATION_MS).toISOString();
+  const { data: claimedStep, error: claimError } = await supabase
+    .from("mission_steps")
+    .update({
+      status: "running",
+      started_at: now.toISOString(),
+      verification: {
+        ...existingVerification,
+        execution_lease: leaseToken,
+        lease_started_at: now.toISOString(),
+      },
+    })
+    .eq("id", step.id)
+    .eq("mission_id", mission.id)
+    .or(`status.eq.ready,and(status.eq.running,started_at.lt.${staleBefore})`)
+    .select("id")
+    .maybeSingle();
+
+  if (claimError) {
+    return NextResponse.json({ error: "Die Quellenprüfung konnte nicht reserviert werden." }, { status: 500 });
+  }
+  if (!claimedStep) {
+    return NextResponse.json({ error: "Dieser Arbeitsschritt wird bereits bearbeitet.", code: "verification_step_already_claimed" }, { status: 409 });
   }
 
   try {
@@ -124,12 +161,17 @@ export async function POST(
       independent_verification: false,
     };
 
-    const { error: updateError } = await supabase
+    const { data: savedStep, error: updateError } = await supabase
       .from("mission_steps")
-      .update({ verification, status: "ready" })
+      .update({ verification, status: "ready", completed_at: new Date().toISOString() })
       .eq("id", step.id)
-      .eq("mission_id", mission.id);
-    if (updateError) return NextResponse.json({ error: "Das Prüfprotokoll konnte nicht gespeichert werden." }, { status: 500 });
+      .eq("mission_id", mission.id)
+      .contains("verification", { execution_lease: leaseToken })
+      .select("id")
+      .maybeSingle();
+    if (updateError || !savedStep) {
+      return NextResponse.json({ error: "Die Prüfung wurde erstellt, aber der Ausführungsanspruch ist inzwischen abgelaufen. Das Prüfprotokoll wurde nicht überschrieben.", code: "verification_lease_lost" }, { status: 409 });
+    }
 
     const { error: eventError } = await supabase.from("mission_events").insert({
       mission_id: mission.id,
@@ -143,6 +185,22 @@ export async function POST(
       warning: eventError ? "Prüfung gespeichert; das Ereignisprotokoll konnte nicht ergänzt werden." : undefined,
     });
   } catch (caught) {
+    await supabase
+      .from("mission_steps")
+      .update({
+        status: "ready",
+        started_at: null,
+        verification: {
+          status: "pending",
+          method: "model-assisted source comparison",
+          last_error: caught instanceof AIProviderError ? caught.code : "verification_failed",
+          retryable: true,
+        },
+      })
+      .eq("id", step.id)
+      .eq("mission_id", mission.id)
+      .contains("verification", { execution_lease: leaseToken });
+
     if (caught instanceof AIProviderError) return NextResponse.json({ error: caught.message, code: caught.code }, { status: caught.status });
     return NextResponse.json({ error: caught instanceof Error ? caught.message : "Die Quellenprüfung ist fehlgeschlagen." }, { status: 502 });
   }
