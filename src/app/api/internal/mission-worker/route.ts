@@ -1,85 +1,85 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const maxDuration = 60;
 
 function hasValidWorkerSecret(request: Request): boolean {
   const expected = process.env.CTRLON_WORKER_SECRET;
-  const supplied = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const supplied = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
   if (!expected || !supplied) return false;
   const expectedBytes = Buffer.from(expected);
   const suppliedBytes = Buffer.from(supplied);
   return expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes);
 }
 
-type ClaimedJob = {
-  id: string;
-  mission_id: string;
-  lease_token: string;
-  attempt_count: number;
-};
+type ClaimedJob = { id: string; mission_id: string; lease_token: string; attempt_count: number };
+type ExecutorError = { code?: string; retryable?: boolean };
 
 export async function POST(request: Request) {
-  if (!hasValidWorkerSecret(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!hasValidWorkerSecret(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const supabase = supabaseAdmin();
-  const workerId = `vercel-${randomUUID()}`;
+  const workerId = "cloudflare-workflow-" + randomUUID();
   const { data, error } = await supabase.rpc("claim_next_mission_job", { p_worker_id: workerId });
-  if (error) {
-    return NextResponse.json({ error: "Job claim failed", code: "job_claim_failed" }, { status: 503 });
-  }
+  if (error) return NextResponse.json({ error: "Job claim failed", code: "job_claim_failed" }, { status: 503 });
+
   const job = data as ClaimedJob | null;
-  if (!job?.id || !job.mission_id || !job.lease_token) {
-    return new NextResponse(null, { status: 204 });
+  if (!job?.id || !job.mission_id || !job.lease_token) return new NextResponse(null, { status: 204 });
+
+  let response: Response;
+  try {
+    const executeUrl = new URL("/api/missions/" + job.mission_id + "/execute", new URL(request.url).origin);
+    response = await fetch(executeUrl, {
+      method: "POST",
+      headers: {
+        authorization: request.headers.get("authorization") ?? "",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ jobId: job.id, leaseToken: job.lease_token }),
+      signal: AbortSignal.timeout(52_000),
+      cache: "no-store",
+    });
+  } catch {
+    const { data: failed, error: failError } = await supabase.rpc("fail_mission_job", {
+      p_job_id: job.id,
+      p_lease_token: job.lease_token,
+      p_error_code: "executor_transport_failed",
+      p_retryable: true,
+    });
+    if (failError) return NextResponse.json({ error: "Job recovery could not be persisted", code: "job_recovery_failed" }, { status: 503 });
+    return NextResponse.json({ status: "processed", jobId: job.id, missionId: job.mission_id, outcome: failed?.status === "failed" ? "failed" : "requeued" });
   }
 
-  after(async () => {
-    const origin = new URL(request.url).origin;
-    const executeUrl = new URL(`/api/missions/${job.mission_id}/execute`, origin);
-    try {
-      const response = await fetch(executeUrl, {
-        method: "POST",
-        headers: {
-          authorization: request.headers.get("authorization") ?? "",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ jobId: job.id, leaseToken: job.lease_token }),
-        signal: AbortSignal.timeout(52_000),
-        cache: "no-store",
-      });
+  if (response.ok) {
+    const { data: acknowledged, error: ackError } = await supabase.rpc("acknowledge_mission_job", {
+      p_job_id: job.id,
+      p_lease_token: job.lease_token,
+    });
+    if (ackError || !acknowledged) return NextResponse.json({ error: "Job acknowledgement failed", code: "job_ack_failed" }, { status: 503 });
+    let result: { status?: string } = {};
+    try { result = await response.json() as { status?: string }; } catch { /* completed response may be empty */ }
+    return NextResponse.json({
+      status: "processed",
+      jobId: job.id,
+      missionId: job.mission_id,
+      outcome: result.status === "completed" ? "completed" : "requeued",
+    });
+  }
 
-      if (response.ok) {
-        const { error: ackError } = await supabase.rpc("acknowledge_mission_job", {
-          p_job_id: job.id,
-          p_lease_token: job.lease_token,
-        });
-        if (ackError) {
-          // The lease will expire and the durable queue will recover the job.
-          console.error("mission_worker_ack_failed", { jobId: job.id });
-        }
-        return;
-      }
-
-      let body: { code?: string; retryable?: boolean } = {};
-      try { body = await response.json() as { code?: string; retryable?: boolean }; } catch { /* use safe defaults */ }
-      await supabase.rpc("fail_mission_job", {
-        p_job_id: job.id,
-        p_lease_token: job.lease_token,
-        p_error_code: body.code ?? `executor_http_${response.status}`,
-        p_retryable: body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409),
-      });
-    } catch {
-      await supabase.rpc("fail_mission_job", {
-        p_job_id: job.id,
-        p_lease_token: job.lease_token,
-        p_error_code: "executor_transport_failed",
-        p_retryable: true,
-      });
-    }
+  let body: ExecutorError = {};
+  try { body = await response.json() as ExecutorError; } catch { /* safe defaults below */ }
+  const { data: failed, error: failError } = await supabase.rpc("fail_mission_job", {
+    p_job_id: job.id,
+    p_lease_token: job.lease_token,
+    p_error_code: body.code ?? "executor_http_" + response.status,
+    p_retryable: body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409),
   });
-
-  return NextResponse.json({ status: "accepted", jobId: job.id }, { status: 202 });
+  if (failError || !failed) return NextResponse.json({ error: "Job failure state could not be persisted", code: "job_failure_persist_failed" }, { status: 503 });
+  return NextResponse.json({
+    status: "processed",
+    jobId: job.id,
+    missionId: job.mission_id,
+    outcome: failed.status === "failed" ? "failed" : "requeued",
+  });
 }
