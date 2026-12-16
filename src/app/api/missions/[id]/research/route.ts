@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { ResearchProviderError, searchTavily } from "@/lib/research/tavily";
@@ -6,6 +7,8 @@ import { ResearchProviderError, searchTavily } from "@/lib/research/tavily";
 const requestSchema = z.object({
   stepId: z.string().uuid(),
 });
+
+const LEASE_DURATION_MS = 90_000;
 
 export async function POST(
   request: Request,
@@ -33,14 +36,11 @@ export async function POST(
 
   const { data: step, error: stepError } = await supabase
     .from("mission_steps")
-    .select("id,title,description,status,output")
+    .select("id,title,description,status,output,verification")
     .eq("id", parsed.data.stepId)
     .eq("mission_id", mission.id)
     .maybeSingle();
   if (stepError || !step) return NextResponse.json({ error: "Arbeitsschritt nicht gefunden." }, { status: 404 });
-  if (step.status !== "pending" && step.status !== "ready") {
-    return NextResponse.json({ error: "Nur offene Arbeitsschritte können recherchiert werden." }, { status: 409 });
-  }
   if (step.output && typeof step.output === "object" && "research" in step.output) {
     return NextResponse.json({ error: "Für diesen Arbeitsschritt liegen bereits Rechercheergebnisse vor." }, { status: 409 });
   }
@@ -58,9 +58,43 @@ export async function POST(
     }, { status: 429 });
   }
 
+  // Claim the step with a compare-and-set update. Concurrent requests cannot
+  // both acquire a fresh pending/ready step. A stale running lease can recover
+  // after a process crash or function timeout.
+  const leaseToken = randomUUID();
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - LEASE_DURATION_MS).toISOString();
+  const lease = {
+    ...(step.verification && typeof step.verification === "object"
+      ? step.verification as Record<string, unknown>
+      : {}),
+    execution_lease: leaseToken,
+    lease_started_at: now.toISOString(),
+  };
+
+  const { data: claimedStep, error: claimError } = await supabase
+    .from("mission_steps")
+    .update({ status: "running", started_at: now.toISOString(), verification: lease })
+    .eq("id", step.id)
+    .eq("mission_id", mission.id)
+    .is("output->research", null)
+    .or(`status.in.(pending,ready),and(status.eq.running,started_at.lt.${staleBefore})`)
+    .select("id")
+    .maybeSingle();
+
+  if (claimError) {
+    return NextResponse.json({ error: "Der Arbeitsschritt konnte nicht reserviert werden." }, { status: 500 });
+  }
+  if (!claimedStep) {
+    return NextResponse.json({
+      error: "Der Arbeitsschritt wird bereits bearbeitet oder enthält inzwischen Ergebnisse.",
+      code: "research_step_already_claimed",
+    }, { status: 409 });
+  }
+
   const query = [mission.title, step.title, step.description, mission.goal.slice(0, 180)]
     .join(" ")
-    .replace(/\s+/g, " ")
+    .replace(/\\s+/g, " ")
     .trim()
     .slice(0, 500);
 
@@ -69,7 +103,7 @@ export async function POST(
     const previousOutput = step.output && typeof step.output === "object"
       ? step.output as Record<string, unknown>
       : {};
-    const { error: updateError } = await supabase
+    const { data: savedStep, error: updateError } = await supabase
       .from("mission_steps")
       .update({
         status: "ready",
@@ -80,9 +114,17 @@ export async function POST(
         },
       })
       .eq("id", step.id)
-      .eq("mission_id", mission.id);
+      .eq("mission_id", mission.id)
+      .contains("verification", { execution_lease: leaseToken })
+      .select("id")
+      .maybeSingle();
 
-    if (updateError) return NextResponse.json({ error: "Die Recherche wurde ausgeführt, konnte aber nicht an der Mission gespeichert werden." }, { status: 500 });
+    if (updateError || !savedStep) {
+      return NextResponse.json({
+        error: "Die Recherche wurde ausgeführt, aber der aktuelle Ausführungsanspruch ist abgelaufen. Ergebnisse wurden nicht überschrieben.",
+        code: "research_lease_lost",
+      }, { status: 409 });
+    }
 
     const { error: eventError } = await supabase.from("mission_events").insert({
       mission_id: mission.id,
@@ -102,6 +144,22 @@ export async function POST(
       warning: eventError ? "Ergebnisse gespeichert; das Ereignisprotokoll konnte nicht ergänzt werden." : undefined,
     }, { status: 200 });
   } catch (caught) {
+    // Release only our own lease. A newer worker's claim must never be cleared.
+    await supabase
+      .from("mission_steps")
+      .update({
+        status: "pending",
+        started_at: null,
+        verification: {
+          status: "pending",
+          last_error: caught instanceof ResearchProviderError ? caught.code : "research_failed",
+          retryable: true,
+        },
+      })
+      .eq("id", step.id)
+      .eq("mission_id", mission.id)
+      .contains("verification", { execution_lease: leaseToken });
+
     if (caught instanceof ResearchProviderError) {
       return NextResponse.json({ error: caught.message, code: caught.code }, { status: caught.status });
     }
