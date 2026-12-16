@@ -197,7 +197,8 @@ begin
   end if;
 
   select m.status into v_mission_status
-  from public.missions m where m.id = v_job.mission_id;
+  from public.missions m where m.id = v_job.mission_id
+  for update;
 
   if v_mission_status = 'completed' then
     update public.mission_jobs
@@ -251,7 +252,8 @@ begin
   end if;
 
   select m.status into v_mission_status
-  from public.missions m where m.id = v_job.mission_id;
+  from public.missions m where m.id = v_job.mission_id
+  for update;
 
   if v_mission_status in ('paused', 'cancelled', 'completed') then
     update public.mission_jobs
