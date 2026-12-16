@@ -1,41 +1,46 @@
-# CTRLON Mission Scheduler
+# CTRLON Mission Orchestrator
 
-This Cloudflare Worker is a scheduler only. It has no database credentials and does not execute mission stages. Every minute it sends one authenticated request to the protected Vercel endpoint. Vercel claims at most one durable job from Supabase and executes one bounded stage.
+Cloudflare Workflows owns durable orchestration. A scheduled Workflow starts every minute, processes up to 25 bounded mission stages, sleeps between stages, and exits when the Supabase-backed queue is empty. Workflow state, retries and execution history are persisted by Cloudflare. The browser is not involved in execution.
 
-## Required secret
+Supabase remains the source of truth for users, missions, mission steps, queue ownership, leases, checkpoints and audit events. Vercel currently executes one bounded stage through a protected server-side endpoint. Cloudflare owns the durable lifecycle and scheduling; it does not duplicate mission data.
 
-Configure `CTRLON_WORKER_SECRET` as a Cloudflare Worker secret. Configure the exact same high-entropy value as `CTRLON_WORKER_SECRET` in the Vercel Production environment. Never put it in this repository, Wrangler vars, logs, or chat.
+## Runtime configuration
 
-Generate a value locally, for example:
+- `CTRLON_WORKER_URL` is a non-secret URL in `wrangler.jsonc`.
+- `CTRLON_WORKER_SECRET` is a Worker secret. The same high-entropy value must exist in Vercel Production as `CTRLON_WORKER_SECRET`.
+- Vercel uses its existing server-only `SUPABASE_SERVICE_ROLE_KEY`. It is not copied to Cloudflare.
+- Do not put secret values in source, Wrangler vars, logs, or chat.
+
+Generate a secret locally, for example:
 
 ```bash
 openssl rand -base64 48
 ```
 
-Set the secret without putting its value in shell history:
+Set the Worker secret through the secure Wrangler prompt:
 
 ```bash
-npx wrangler secret put CTRLON_WORKER_SECRET
+npx wrangler secret put CTRLON_WORKER_SECRET --config wrangler.jsonc
 ```
 
-Set the matching value in Vercel's Production environment variables using its secure dashboard or secret-management workflow.
+Set the matching value in Vercel Production through its secure environment-variable UI. Never send the value through chat or commit it.
 
-## Deploy
+## Free-plan operating envelope
 
-From this directory:
+The initial schedule is one Workflow instance per minute, with a single active orchestrator and at most 25 stage calls per instance. Cloudflare Workers Free currently includes 3,000 Workflow steps/day, 100 concurrent instances/account, 1,024 steps/instance, 10 ms active CPU per invocation, 100,000 Workflow executions/day, 100 MB persisted state/instance and three-day completed-state retention. The 3,000-step daily allowance is the practical initial ceiling to monitor. A run that reaches the 25-stage batch limit is picked up by a later scheduled instance.
 
-```bash
-npx wrangler deploy
-```
+Workflow steps perform network I/O to Vercel; active CPU in this Worker is intentionally minimal. Vercel remains bounded by its 60-second route duration. If the Cloudflare 10 ms CPU budget proves insufficient in real invocation telemetry, do not silently upgrade; measure and redesign the orchestration step first.
 
-The Cron Trigger is created by the deployment. Cloudflare may take several minutes to propagate a changed schedule.
+## Deploy sequence
 
-## Verify
+1. Apply and validate the additive Supabase migration in an isolated PostgreSQL test environment.
+2. Deploy the Vercel application with the protected synchronous worker endpoint and matching Production secret.
+3. Deploy this Workflow Worker and configure `CTRLON_WORKER_SECRET`.
+4. Verify scheduled Workflow instances, worker calls, queue claims, checkpoint persistence, retries and completion while the browser is closed.
+5. Only then enable queue-backed mission starts in Production.
 
-1. Confirm the Worker exists and has the `* * * * *` Cron Trigger.
-2. Confirm the Worker secret is configured.
-3. Confirm Vercel Production has the matching secret and the existing server-only `SUPABASE_SERVICE_ROLE_KEY`.
-4. Inspect Cloudflare Worker invocation logs and Vercel logs. The scheduler logs only HTTP status, never the secret or response body.
-5. Start a test mission, close the browser, and verify persisted steps advance to completion.
+Do not deploy the Workflow before the Vercel endpoint and database migration are ready. The current repository feature branch is not production-enabled.
 
-Do not deploy or enable the trigger until the database migration and Vercel worker routes are deployed together. The schedule must not point at an endpoint that is not yet ready.
+## Inspect
+
+Use the Cloudflare dashboard Workers & Pages > Workflows view, or Wrangler Workflow instance commands, to inspect executions and step retries. Correlate Cloudflare Workflow logs with Vercel logs using the returned job and mission IDs. Never log the secret or raw provider responses.
