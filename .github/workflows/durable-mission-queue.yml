@@ -1,4 +1,4 @@
-name: Durable mission queue SQL tests
+name: Durable mission queue and Cloudflare Workflow tests
 
 on:
   push:
@@ -7,8 +7,13 @@ on:
     paths:
       - "supabase/migrations/**"
       - "supabase/tests/**"
+      - "cloudflare/mission-scheduler/**"
+      - "src/app/api/internal/mission-worker/**"
       - ".github/workflows/durable-mission-queue.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   postgres-integration:
@@ -28,7 +33,9 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Run migration and queue integration tests
         env:
           PGHOST: localhost
@@ -37,3 +44,20 @@ jobs:
           PGPASSWORD: postgres
           PGDATABASE: ctrlon_test
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_mission_jobs.sql
+
+  cloudflare-workflow-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate Cloudflare Workflow binding types
+        working-directory: cloudflare/mission-scheduler
+        run: npx --yes wrangler@4.142.0 types
+      - name: Type-check Cloudflare Workflow
+        run: npx tsc --noEmit -p cloudflare/mission-scheduler/tsconfig.json
