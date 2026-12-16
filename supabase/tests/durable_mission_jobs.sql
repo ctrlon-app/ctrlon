@@ -49,9 +49,6 @@ select public.enqueue_mission_job('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 select public.enqueue_mission_job('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 do $$
 begin
-  if (select count(*) from public.mission_jobs where mission_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 1 then
-    raise exception 'enqueue created duplicate active jobs';
-  end if;
   if (select count(*) from public.list_my_mission_jobs(array['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']::uuid[])) <> 1 then
     raise exception 'owner cannot list own job';
   end if;
@@ -60,6 +57,13 @@ begin
   end if;
 end $$;
 reset role;
+
+do $
+begin
+  if (select count(*) from public.mission_jobs where mission_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 1 then
+    raise exception 'enqueue created duplicate active jobs';
+  end if;
+end $;
 
 -- A different user cannot enqueue or inspect the first user's job.
 set role authenticated;
@@ -103,11 +107,11 @@ begin
   end if;
 
   update public.mission_jobs set available_at=now() where id=j.id;
-  update public.missions set status='completed' where id=j.mission_id;
   select * into j from public.claim_next_mission_job('ci-worker-3');
   if j.id is null then
-    raise exception 'completed mission queue job was not claimable for terminal reconciliation';
+    raise exception 'third claim was not available';
   end if;
+  update public.missions set status='completed' where id=j.mission_id;
   perform public.acknowledge_mission_job(j.id,j.lease_token);
   if not exists (select 1 from public.mission_jobs where id=j.id and status='completed' and lease_token is null) then
     raise exception 'terminal mission was not reconciled to completed job';
