@@ -43,7 +43,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $$
+as $body$
 declare
   v_user_id uuid := auth.uid();
   v_mission public.missions%rowtype;
@@ -99,7 +99,7 @@ begin
     'available_at', v_job.available_at
   );
 end;
-$;
+$body$;
 
 create or replace function public.list_my_mission_jobs(p_mission_ids uuid[])
 returns table (
@@ -109,19 +109,20 @@ returns table (
   attempt_count integer,
   last_error_code text,
   last_error_at timestamptz,
-  updated_at timestamptz
+  updated_at timestamptz,
+  retryable boolean
 )
 language sql
 security definer
 set search_path = pg_catalog, public
-as $
+as $body$
   select j.mission_id, j.status, j.available_at, j.attempt_count,
-         j.last_error_code, j.last_error_at, j.updated_at
+         j.last_error_code, j.last_error_at, j.updated_at, j.retryable
   from public.mission_jobs j
   where j.user_id = auth.uid()
     and j.mission_id = any(coalesce(p_mission_ids, '{}'::uuid[]))
   order by j.updated_at desc;
-$;
+$body$;
 
 create or replace function public.claim_next_mission_job(p_worker_id text)
 returns public.mission_jobs
