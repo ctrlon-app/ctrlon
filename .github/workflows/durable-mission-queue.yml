@@ -61,3 +61,5 @@ jobs:
         run: npx --yes wrangler@4.142.0 types
       - name: Type-check Cloudflare Workflow
         run: npx tsc --noEmit -p cloudflare/mission-scheduler/tsconfig.json
+      - name: Validate Cloudflare Worker bundle without deploying
+        run: npx --yes wrangler@4.142.0 deploy --dry-run --outdir /tmp/ctrlon-worker-dry-run --config cloudflare/mission-scheduler/wrangler.jsonc
