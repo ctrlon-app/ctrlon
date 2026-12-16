@@ -133,7 +133,7 @@ select public.enqueue_mission_job('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 reset role;
 
 set role service_role;
-do $
+do $$
 declare
   j public.mission_jobs%rowtype;
   first_lease uuid;
@@ -165,7 +165,7 @@ begin
   ) then
     raise exception 'retry ceiling did not terminally fail the mission';
   end if;
-end $;
+end $$;
 reset role;
 
 -- Worker-only RPCs are not executable by browser roles.
