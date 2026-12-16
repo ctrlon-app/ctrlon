@@ -126,6 +126,48 @@ begin
 end $$;
 reset role;
 
+-- A second mission exercises stale lease recovery and the retry ceiling.
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select public.enqueue_mission_job('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+reset role;
+
+set role service_role;
+do $
+declare
+  j public.mission_jobs%rowtype;
+  first_lease uuid;
+begin
+  select * into j from public.claim_next_mission_job('ci-expiry-worker-1');
+  if j.id is null or j.mission_id <> 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' then
+    raise exception 'second mission was not claimable';
+  end if;
+  first_lease := j.lease_token;
+  update public.mission_jobs
+  set lease_expires_at = now() - interval '1 second', max_attempts = 2
+  where id = j.id;
+
+  select * into j from public.claim_next_mission_job('ci-expiry-worker-2');
+  if j.id is null or j.attempt_count <> 2 or j.lease_token = first_lease then
+    raise exception 'expired lease was not safely reclaimed with a new token';
+  end if;
+
+  perform public.fail_mission_job(j.id,j.lease_token,'retry_limit_test',true);
+  if not exists (
+    select 1 from public.mission_jobs
+    where id=j.id and status='failed' and retryable=false and lease_token is null
+  ) then
+    raise exception 'retry ceiling did not terminally fail the job';
+  end if;
+  if not exists (
+    select 1 from public.missions
+    where id=j.mission_id and status='failed'
+  ) then
+    raise exception 'retry ceiling did not terminally fail the mission';
+  end if;
+end $;
+reset role;
+
 -- Worker-only RPCs are not executable by browser roles.
 do $$
 begin
