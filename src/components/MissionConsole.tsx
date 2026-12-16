@@ -9,7 +9,7 @@ type Mission = {
   status: string;
   autonomy_level: string;
   created_at: string;
-  execution_job?: { status: string; available_at: string; attempt_count: number; last_error_code?: string | null; last_error_at?: string | null } | null;
+  execution_job?: { status: string; available_at: string; attempt_count: number; last_error_code?: string | null; last_error_at?: string | null; retryable: boolean } | null;
   result?: { title: string; executiveSummary: string; reportMarkdown: string; keyFindings: string[]; sourceUrls: string[]; limitations: string[]; generatedAt: string; sourceCount: number; verificationNotice: string } | null;
   input_context?: { planning?: { success_criteria?: string[]; model?: string } };
   mission_steps?: Array<{
@@ -276,8 +276,8 @@ export default function MissionConsole() {
               {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void createPlan(mission.id)} disabled={planningId === mission.id} className="mt-4 rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
                 {planningId === mission.id ? "Plan wird erstellt …" : "Arbeitsplan erstellen"}
               </button> : null}
-              {(mission.status === "ready" || mission.status === "running") && mission.mission_steps?.length ? <button type="button" onClick={() => void executeMission(mission.id)} disabled={executingId === mission.id || mission.execution_job?.status === "queued" || mission.execution_job?.status === "running"} className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-60">
-                {executingId === mission.id ? "Wird eingereiht …" : mission.execution_job?.status === "queued" || mission.execution_job?.status === "running" ? "Hintergrundausführung aktiv" : mission.status === "running" ? "Hintergrundausführung starten" : "Im Hintergrund ausführen"}
+              {(mission.status === "ready" || mission.status === "running" || (mission.status === "failed" && mission.execution_job?.retryable)) && mission.mission_steps?.length ? <button type="button" onClick={() => void executeMission(mission.id)} disabled={executingId === mission.id || mission.execution_job?.status === "queued" || mission.execution_job?.status === "running"} className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-60">
+                {executingId === mission.id ? "Wird eingereiht …" : mission.execution_job?.status === "queued" || mission.execution_job?.status === "running" ? "Hintergrundausführung aktiv" : mission.status === "failed" && mission.execution_job?.retryable ? "Erneut versuchen" : mission.status === "running" ? "Hintergrundausführung starten" : "Im Hintergrund ausführen"}
               </button> : null}
               {mission.execution_job?.status === "queued" || mission.execution_job?.status === "running" ? <p className="mt-2 text-xs text-emerald-200/70">Hintergrundausführung aktiv. Die Seite kann geschlossen werden; der Fortschritt wird serverseitig gespeichert.</p> : null}
               {mission.result ? <div className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4">
