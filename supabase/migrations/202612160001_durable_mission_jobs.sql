@@ -69,7 +69,7 @@ begin
   values (v_mission.id, v_user_id, 'queued', now())
   on conflict (mission_id) where status in ('queued', 'running')
   do update set
-    available_at = least(public.mission_jobs.available_at, excluded.available_at),
+    available_at = least(mission_jobs.available_at, excluded.available_at),
     updated_at = now()
   returning * into v_job;
 
@@ -108,8 +108,8 @@ begin
     )
     and j.attempt_count < j.max_attempts
   order by j.available_at, j.created_at
-  for update of j skip locked
-  limit 1;
+  limit 1
+  for update of j skip locked;
 
   if not found then
     return null;
