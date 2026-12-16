@@ -64,6 +64,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const { data: job, error: jobError } = await supabase.from("mission_jobs")
       .select("id,mission_id,user_id")
       .eq("id", payload.jobId).eq("lease_token", payload.leaseToken).eq("status", "running")
+      .gt("lease_expires_at", new Date().toISOString())
       .maybeSingle();
     if (jobError || !job) return NextResponse.json({ error: "Ungültiger oder abgelaufener Job-Lease." }, { status: 409 });
     const { id } = await context.params;
