@@ -150,7 +150,6 @@ export default function MissionConsole() {
   }, []);
 
   const hasActiveMissions = missions.some((mission) =>
-    mission.status === "running" ||
     mission.execution_job?.status === "queued" ||
     mission.execution_job?.status === "running"
   );
