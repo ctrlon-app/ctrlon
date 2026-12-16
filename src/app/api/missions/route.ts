@@ -17,7 +17,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("missions")
-    .select("id,title,goal,status,autonomy_level,input_context,created_at,updated_at,completed_at,mission_steps(id,position,title,description,status,input,verification)")
+    .select("id,title,goal,status,autonomy_level,input_context,created_at,updated_at,completed_at,result,mission_steps(id,position,title,description,status,input,output,verification)")
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false })
     .limit(50);

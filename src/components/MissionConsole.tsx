@@ -9,6 +9,7 @@ type Mission = {
   status: string;
   autonomy_level: string;
   created_at: string;
+  result?: { title: string; executiveSummary: string; reportMarkdown: string; keyFindings: string[]; sourceUrls: string[]; limitations: string[]; generatedAt: string; sourceCount: number; verificationNotice: string } | null;
   input_context?: { planning?: { success_criteria?: string[]; model?: string } };
   mission_steps?: Array<{
     id: string;
@@ -42,6 +43,7 @@ export default function MissionConsole() {
   const [planningId, setPlanningId] = useState<string | null>(null);
   const [researchStepId, setResearchStepId] = useState<string | null>(null);
   const [verifyingStepId, setVerifyingStepId] = useState<string | null>(null);
+  const [executingId, setExecutingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -109,6 +111,43 @@ export default function MissionConsole() {
       setError(caught instanceof Error ? caught.message : "Die Quellenprüfung konnte nicht abgeschlossen werden.");
     } finally {
       setVerifyingStepId(null);
+    }
+  }
+
+  async function executeMission(missionId: string) {
+    setExecutingId(missionId);
+    setError("");
+    setNotice("CTRLON arbeitet den Missionsplan Schritt für Schritt ab. Der Fortschritt wird laufend gespeichert.");
+    try {
+      let claimConflicts = 0;
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        const response = await fetch(`/api/missions/${missionId}/execute`, { method: "POST" });
+        const data = await response.json();
+        if (response.status === 409 && (data.code === "step_claimed" || data.code === "report_claimed")) {
+          claimConflicts += 1;
+          if (claimConflicts > 30) throw new Error("Ein anderer Ausführungslauf hält die Mission noch gesperrt. Bitte später fortsetzen.");
+          await new Promise((resolve) => window.setTimeout(resolve, 1500));
+          attempt -= 1;
+          continue;
+        }
+        if (!response.ok) throw new Error(data.error ?? "Die Mission konnte nicht weiter ausgeführt werden.");
+        if (data.status === "completed") {
+          setNotice("Mission abgeschlossen. Der Abschlussbericht wurde gespeichert.");
+          await load();
+          return;
+        }
+        const progress = data.progress;
+        setNotice(data.status === "research_completed"
+          ? `Recherche für „${data.stepTitle}“ gespeichert. Quellenprüfung folgt …`
+          : `Mission läuft: ${progress?.completed ?? 0} von ${progress?.total ?? "?"} Arbeitsschritten abgeschlossen.`);
+        await load();
+      }
+      throw new Error("Die Mission benötigt weitere Ausführungsschritte. Klicke erneut auf „Fortsetzen“, um an der gespeicherten Stelle weiterzuarbeiten.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Die Mission konnte nicht ausgeführt werden.");
+      await load();
+    } finally {
+      setExecutingId(null);
     }
   }
 
@@ -240,6 +279,29 @@ export default function MissionConsole() {
               {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void createPlan(mission.id)} disabled={planningId === mission.id} className="mt-4 rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
                 {planningId === mission.id ? "Plan wird erstellt …" : "Arbeitsplan erstellen"}
               </button> : null}
+              {(mission.status === "ready" || mission.status === "running") && mission.mission_steps?.length ? <button type="button" onClick={() => void executeMission(mission.id)} disabled={executingId === mission.id} className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-60">
+                {executingId === mission.id ? "CTRLON arbeitet …" : mission.status === "running" ? "Mission fortsetzen" : "Mission autonom ausführen"}
+              </button> : null}
+              {executingId === mission.id ? <p className="mt-2 text-xs text-emerald-200/70">Jeder Arbeitsschritt wird einzeln gespeichert. Bei Unterbrechung kann die Mission fortgesetzt werden.</p> : null}
+              {mission.result ? <div className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-200">Abschlussbericht</p>
+                <h4 className="mt-2 text-lg font-semibold text-white">{mission.result.title}</h4>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-violet-100/75">{mission.result.executiveSummary}</p>
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-violet-100/70">{mission.result.keyFindings.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-violet-100/45">
+                  <span>{mission.result.sourceCount} Quellen</span>
+                  <span>{new Date(mission.result.generatedAt).toLocaleString("de-DE")}</span>
+                </div>
+                <details className="mt-4">
+                  <summary className="cursor-pointer text-sm font-medium text-violet-200">Vollständigen Bericht anzeigen</summary>
+                  <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-violet-100/75">{mission.result.reportMarkdown}</pre>
+                </details>
+                {mission.result.sourceUrls.length ? <div className="mt-4 border-t border-violet-300/10 pt-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Verwendete Quellen</p>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5">{mission.result.sourceUrls.map((url) => <li key={url} className="break-all text-xs"><a href={url} target="_blank" rel="noreferrer" className="text-violet-300 underline">{url}</a></li>)}</ol>
+                </div> : null}
+                <p className="mt-3 text-[11px] text-amber-200/70">{mission.result.verificationNotice}</p>
+              </div> : null}
               <div className="mt-4 flex gap-4 text-xs text-violet-100/40">
                 <span>Autonomie: {mission.autonomy_level}</span>
                 <span>{new Date(mission.created_at).toLocaleDateString("de-DE")}</span>
