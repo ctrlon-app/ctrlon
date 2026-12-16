@@ -30,7 +30,8 @@ Cloudflare documents Cron Triggers and direct Cron schedules on Workflow binding
 ## Topology
 
 ```text
-Mission Studio -- authenticated start/status/pause/cancel --> Next.js API
+Mission Studio -- authenticated start/status --> Next.js API
+     |            (pause/cancel are follow-up work, not implemented in this slice)
      |                                                        |
      |                                                        v
      |                                              Supabase Postgres
@@ -56,7 +57,7 @@ The scheduler is independent of the browser and user session. The worker never a
 
 Add public.mission_jobs with:
 - id UUID primary key; mission_id UUID FK; user_id UUID copied from mission.
-- status: queued, running, completed, failed, cancelled.
+- status: queued, running, paused, completed, failed, cancelled.
 - available_at; attempt_count; max_attempts; last_error_code; last_error_at.
 - lease_token; lease_expires_at; claimed_at; worker_id.
 - created_at; updated_at; completed_at.
@@ -69,7 +70,7 @@ RLS is enabled with no browser policies. Revoke table access from anon and authe
 
 1. enqueue_mission_job(mission_id): authenticated RPC. Requires auth.uid(), verifies mission ownership and ready/resumable state, idempotently creates/reactivates one job, updates mission state and writes an event transactionally. Never accepts user_id from the caller.
 2. claim_next_mission_job(worker_id): service_role-only RPC. Uses FOR UPDATE SKIP LOCKED, claims one due job or reclaims an expired lease, increments attempts and issues a new random lease token.
-3. acknowledge_mission_job(job_id, lease_token, outcome): service_role-only RPC. Requires the exact current lease. Marks terminal jobs or requeues a non-terminal mission at a bounded future time.
+3. acknowledge_mission_job(job_id, lease_token): service_role-only RPC. Requires the exact current lease, reads the locked mission status, marks terminal jobs or requeues a non-terminal mission at a bounded future time. The outcome is derived from persisted mission state, not supplied by the worker.
 4. fail_mission_job(job_id, lease_token, error_code, retryable): service_role-only RPC. Requires the exact lease, applies bounded exponential backoff and a maximum delay, and fails after max_attempts. Store stable error codes, not raw provider responses or secrets.
 
 Every SECURITY DEFINER function must pin search_path, validate state/ownership, avoid dynamic SQL, and have narrowly scoped EXECUTE grants. A stale worker whose lease has been replaced cannot mutate job state.
@@ -114,9 +115,9 @@ Operations are inspectable through mission_jobs, mission_events, Vercel logs and
 
 ## Rollout, one coordinated release
 
-1. Confirm Cloudflare Workers Cron eligibility, invocation limits and billing for this account; confirm the Vercel Production function can be invoked at the chosen cadence. Do not silently upgrade or create paid infrastructure.
+1. Confirm Cloudflare Workers Cron eligibility, invocation limits and billing for this account; confirm the Vercel Production function can be invoked at the chosen cadence. Do not silently upgrade or create paid infrastructure. The account currently has no deployed Worker scripts; Cron eligibility and actual invocation behavior remain unverified.
 2. Build migration/RPCs and test ownership, RLS, concurrent claims, lease expiry, retry ceiling, pause/cancel and idempotent enqueue against a disposable database or branch.
-3. Build the Cloudflare Cron Worker, protected Vercel worker route, secret provisioning, queue-backed start/pause/cancel/status APIs and status-only Mission Studio polling.
+3. Build the Cloudflare Cron Worker, protected Vercel worker route, secret provisioning, queue-backed start/status APIs and status-only Mission Studio polling. Pause/cancel controls and their state transitions remain a separate required slice before those states are exposed in the UI.
 4. Keep manual execution as an explicit recovery path until queue processing is verified.
 5. Configure one scheduled tick. Verify a real scheduled HTTP invocation, worker claim, provider stage, checkpoint, requeue and completion.
 6. Only then enable queue-backed mission start in Production. Deploy once after code, migrations and secrets are ready.
