@@ -9,7 +9,7 @@ create table if not exists public.mission_jobs (
     check (status in ('queued', 'running', 'paused', 'completed', 'failed', 'cancelled')),
   available_at timestamptz not null default now(),
   attempt_count integer not null default 0 check (attempt_count >= 0),
-  max_attempts integer not null default 12 check (max_attempts between 1 and 50),
+  max_attempts integer not null default 30 check (max_attempts between 1 and 50),
   last_error_code text,
   last_error_at timestamptz,
   retryable boolean not null default true,
