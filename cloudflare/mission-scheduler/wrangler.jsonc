@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ctrlon-mission-scheduler",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "vars": {
+    "CTRLON_WORKER_URL": "https://ctrlon.app/api/internal/mission-worker"
+  }
+}
