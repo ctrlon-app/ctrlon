@@ -227,11 +227,12 @@ set search_path = pg_catalog, public
 as $$
 declare
   v_job public.mission_jobs%rowtype;
+  v_mission_id uuid;
   v_mission_status text;
 begin
   -- Read the immutable relationship first, then lock mission -> job.
   -- Revalidate the lease after both locks have been acquired.
-  select j.mission_id into v_job.mission_id
+  select j.mission_id into v_mission_id
   from public.mission_jobs j
   where j.id = p_job_id;
 
@@ -240,7 +241,7 @@ begin
   end if;
 
   select m.status into v_mission_status
-  from public.missions m where m.id = v_job.mission_id
+  from public.missions m where m.id = v_mission_id
   for update;
 
   select j.* into v_job
@@ -295,12 +296,13 @@ set search_path = pg_catalog, public
 as $$
 declare
   v_job public.mission_jobs%rowtype;
+  v_mission_id uuid;
   v_mission_status text;
   v_delay_seconds integer;
 begin
   -- Read the immutable relationship first, then lock mission -> job.
   -- Revalidate the lease after both locks have been acquired.
-  select j.mission_id into v_job.mission_id
+  select j.mission_id into v_mission_id
   from public.mission_jobs j
   where j.id = p_job_id;
 
@@ -309,7 +311,7 @@ begin
   end if;
 
   select m.status into v_mission_status
-  from public.missions m where m.id = v_job.mission_id
+  from public.missions m where m.id = v_mission_id
   for update;
 
   select j.* into v_job
