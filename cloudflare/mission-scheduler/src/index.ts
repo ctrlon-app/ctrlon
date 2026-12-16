@@ -1,39 +1,63 @@
+import { WorkflowEntrypoint } from "cloudflare:workers";
+import type { WorkflowEvent, WorkflowStep } from "cloudflare:workers";
+
 interface Env {
   CTRLON_WORKER_URL: string;
   CTRLON_WORKER_SECRET: string;
 }
 
-async function triggerMissionWorker(env: Env): Promise<void> {
-  const response = await fetch(env.CTRLON_WORKER_URL, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${env.CTRLON_WORKER_SECRET}`,
-      "content-type": "application/json",
-    },
-    body: "{}",
-    signal: AbortSignal.timeout(15_000),
-  });
+type MissionQueueParams = { source: "scheduled" };
+type WorkerResult =
+  | { status: "idle" }
+  | { status: "processed"; jobId: string; missionId: string; outcome: "completed" | "requeued" | "failed" };
 
-  if (response.status !== 202 && response.status !== 204) {
-    // Do not log response bodies or credentials.
-    console.error("CTRLON mission worker trigger failed", { status: response.status });
-    throw new Error(`CTRLON worker returned HTTP ${response.status}`);
+const MAX_STAGES_PER_RUN = 25;
+const STEP_TIMEOUT = "70 seconds";
+
+export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueueParams> {
+  async run(_event: WorkflowEvent<MissionQueueParams>, step: WorkflowStep) {
+    let processed = 0;
+
+    for (let index = 0; index < MAX_STAGES_PER_RUN; index += 1) {
+      const result = await step.do(
+        "process queue stage " + (index + 1),
+        {
+          retries: { limit: 2, delay: "10 seconds", backoff: "exponential" },
+          timeout: STEP_TIMEOUT,
+        },
+        async (): Promise<WorkerResult> => {
+          const response = await fetch(this.env.CTRLON_WORKER_URL, {
+            method: "POST",
+            headers: {
+              authorization: "Bearer " + this.env.CTRLON_WORKER_SECRET,
+              "content-type": "application/json",
+            },
+            body: "{}",
+            signal: AbortSignal.timeout(65_000),
+          });
+
+          if (response.status === 204) return { status: "idle" };
+          if (!response.ok) throw new Error("Mission worker returned HTTP " + response.status);
+
+          const body = await response.json() as WorkerResult;
+          if (body.status !== "processed" || !body.jobId || !body.missionId) {
+            throw new Error("Mission worker returned an invalid response");
+          }
+          return body;
+        },
+      );
+
+      if (result.status === "idle") return { status: "idle", processed };
+      processed += 1;
+      if (index < MAX_STAGES_PER_RUN - 1) await step.sleep("queue cooldown " + (index + 1), "5 seconds");
+    }
+
+    return { status: "batch_limit_reached", processed };
   }
 }
 
-type CronController = { scheduledTime: number; cron: string };
-type WorkerContext = { waitUntil(promise: Promise<unknown>): void };
-
 export default {
-  async scheduled(
-    _controller: CronController,
-    env: Env,
-    context: WorkerContext,
-  ): Promise<void> {
-    context.waitUntil(triggerMissionWorker(env));
-  },
-
   async fetch(): Promise<Response> {
-    return new Response("CTRLON mission scheduler is active.", { status: 200 });
+    return new Response("Not found", { status: 404 });
   },
 };
