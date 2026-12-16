@@ -94,7 +94,7 @@ export async function POST(
 
   const query = [mission.title, step.title, step.description, mission.goal.slice(0, 180)]
     .join(" ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 500);
 
