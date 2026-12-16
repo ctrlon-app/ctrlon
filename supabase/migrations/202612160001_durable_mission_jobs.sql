@@ -142,6 +142,7 @@ begin
     set status = 'failed',
         last_error_code = 'lease_expired_retry_limit',
         last_error_at = now(),
+        retryable = false,
         lease_token = null,
         lease_expires_at = null,
         updated_at = now()
