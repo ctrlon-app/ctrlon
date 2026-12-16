@@ -3,7 +3,7 @@
   "name": "ctrlon-mission-orchestrator",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-16",
-  "workers_dev": false,
+  "workers_dev": true,
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "workflows": [
     {
