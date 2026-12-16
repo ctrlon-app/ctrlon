@@ -6,7 +6,7 @@ Date: 2026-12-16.
 
 ## Decision
 
-Use Supabase Postgres as the durable source of truth for mission jobs, ownership, leases, retries, checkpoints and events. Cloudflare Workflows owns durable orchestration and scheduled wake-ups. Each Workflow instance calls a protected Vercel worker endpoint, which claims one eligible job atomically, executes one bounded mission stage, persists its checkpoint and acknowledges or reschedules the job.
+Use Supabase Postgres as the durable source of truth for mission jobs, ownership, leases, retries, checkpoints and events. Cloudflare Workflows owns durable orchestration. The authenticated queue API triggers an instance immediately after the enqueue transaction commits; a 30-minute scheduled sweep recovers missed triggers. Each Workflow instance calls a protected Vercel worker endpoint, which claims one eligible job atomically, executes one bounded mission stage, persists its checkpoint and acknowledges or reschedules the job.
 
 The browser starts and observes work. Pause/cancel are not implemented in this slice. The browser is not the execution engine. Closing it must not stop a queued mission.
 
@@ -27,7 +27,7 @@ Cloudflare Workflows are preferred over Supabase Cron for this project because t
 - Current executor is a bounded HTTP endpoint called repeatedly by the Mission Studio client. It resumes after reload but does not continue after the browser is closed.
 - Vercel's environment-variable inventory does not contain `CTRLON_WORKER_SECRET`; the service-role key remains Production-only. No secret has been provisioned for the new worker.
 
-Cloudflare Workflows are the durable orchestration engine. A Workflow schedule starts one orchestrator every thirty minutes, with a concurrency limit of one. Each instance processes up to 25 bounded stages and exits when the queue is empty. Each provider stage is one durable step; the scheduled fallback consumes at most 1,200 steps/day at the configured batch ceiling. Supabase remains the business-state source of truth; Cloudflare Workflow state stores orchestration progress and retry history.
+Cloudflare Workflows are the durable orchestration engine. An enqueue request creates a deterministic Workflow instance immediately, with a concurrency limit of one. Event-triggered instances process up to 25 bounded stages and exit when the queue is empty. A 30-minute schedule is a recovery sweep and performs one claim per instance, consuming 48 steps/day. Supabase remains the business-state source of truth; Cloudflare Workflow state stores orchestration progress and retry history.
 
 ## Topology
 
@@ -79,7 +79,7 @@ Every SECURITY DEFINER function must pin search_path, validate state/ownership, 
 
 ## Worker contract
 
-- Cloudflare Cron Worker sends a fixed POST to the Vercel worker endpoint on the configured schedule. It contains no mission ID and has no database credentials.
+- The authenticated queue API sends the job ID to the Cloudflare Worker after the enqueue transaction commits. The Worker creates a deterministic Workflow instance ID so duplicate trigger requests are safe. The 30-minute scheduled sweep contains no mission ID and recovers jobs if an event trigger was missed. The Worker has no database credentials.
 - Authenticate the request with a high-entropy CTRLON_WORKER_SECRET stored as a Cloudflare Worker secret and a Vercel Production environment variable. Never log it or commit it.
 - Use the existing Production-only Supabase service-role key in Vercel. Never expose it to client code or Preview.
 - Process one stage per Vercel request. The current mission executor has a 60-second route limit; do not stack several provider calls in one request. The protected Vercel worker endpoint waits synchronously for the stage to finish and acknowledges/requeues the job before returning. Cloudflare Workflow steps have a 70-second timeout and retry transient transport failures.
@@ -118,7 +118,7 @@ Operations are inspectable through mission_jobs, mission_events, Vercel logs and
 
 ## Rollout, one coordinated release
 
-1. Confirm Cloudflare Workflows eligibility, invocation limits and billing for this account; confirm the Vercel Production function can be invoked at the chosen cadence. Do not silently upgrade or create paid infrastructure. Workflows are documented on Workers Free, but account-specific activation and actual invocation behavior remain unverified.
+1. Confirm Cloudflare Workflows eligibility, invocation limits and billing for this account; activate a `workers.dev` subdomain for the protected event endpoint. Do not silently upgrade or create paid infrastructure. Workflows are documented on Workers Free, but account-specific activation and actual invocation behavior remain unverified.
 2. Build migration/RPCs and test ownership, RLS, concurrent claims, lease expiry, retry ceiling, terminal-state reconciliation and idempotent enqueue against a disposable database or branch. A paid Supabase branch was declined; use free static checks until an approved isolated database is available.
 3. Build the Cloudflare Workflow, synchronous protected Vercel worker route, secret provisioning, queue-backed start/status APIs and status-only Mission Studio polling. Pause/cancel controls and their state transitions remain a separate required slice before those states are exposed in the UI.
 4. Keep manual execution as an explicit recovery path until queue processing is verified.
