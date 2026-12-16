@@ -137,6 +137,27 @@ begin
     raise exception 'invalid_worker_id' using errcode = '22023';
   end if;
 
+  -- A mission may have reached a terminal state just before its worker died.
+  -- Reconcile those expired jobs before claiming new work.
+  update public.mission_jobs j
+  set status = case
+        when m.status = 'completed' then 'completed'
+        when m.status = 'cancelled' then 'cancelled'
+        when m.status = 'paused' then 'paused'
+        when m.status = 'failed' then 'failed'
+        else j.status
+      end,
+      completed_at = case when m.status = 'completed' then coalesce(j.completed_at, now()) else j.completed_at end,
+      retryable = case when m.status = 'failed' then false else j.retryable end,
+      lease_token = null,
+      lease_expires_at = null,
+      updated_at = now()
+  from public.missions m
+  where j.mission_id = m.id
+    and j.status = 'running'
+    and j.lease_expires_at < now()
+    and m.status in ('completed', 'cancelled', 'paused', 'failed');
+
   with exhausted as (
     update public.mission_jobs
     set status = 'failed',
@@ -225,8 +246,12 @@ begin
     where id = v_job.id returning * into v_job;
   elsif v_mission_status in ('cancelled', 'failed', 'partial') then
     update public.mission_jobs
-    set status = case when v_mission_status = 'cancelled' then 'cancelled' else 'completed' end,
-        last_error_code = case when v_mission_status = 'paused' then 'mission_paused' else last_error_code end,
+    set status = case
+          when v_mission_status = 'cancelled' then 'cancelled'
+          when v_mission_status = 'failed' then 'failed'
+          else 'completed'
+        end,
+        retryable = case when v_mission_status = 'failed' then false else retryable end,
         lease_token = null, lease_expires_at = null, updated_at = now()
     where id = v_job.id returning * into v_job;
   else
@@ -269,15 +294,18 @@ begin
   from public.missions m where m.id = v_job.mission_id
   for update;
 
-  if v_mission_status in ('paused', 'cancelled', 'completed') then
+  if v_mission_status in ('paused', 'cancelled', 'completed', 'failed', 'partial') then
     update public.mission_jobs
     set status = case
           when v_mission_status = 'completed' then 'completed'
           when v_mission_status = 'cancelled' then 'cancelled'
+          when v_mission_status = 'failed' then 'failed'
+          when v_mission_status = 'partial' then 'completed'
           else 'paused'
         end,
+        retryable = case when v_mission_status = 'failed' then false else retryable end,
         lease_token = null, lease_expires_at = null, updated_at = now(),
-        completed_at = case when v_mission_status = 'completed' then now() else completed_at end
+        completed_at = case when v_mission_status in ('completed', 'partial') then coalesce(completed_at, now()) else completed_at end
     where id = v_job.id returning * into v_job;
     return v_job;
   end if;
