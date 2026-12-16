@@ -74,6 +74,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+    const { id: browserMissionId } = await context.params;
+    const { data: activeJobs, error: activeJobsError } = await supabase.rpc("list_my_mission_jobs", { p_mission_ids: [browserMissionId] });
+    if (activeJobsError) return NextResponse.json({ error: "Der Ausführungsstatus konnte nicht geprüft werden." }, { status: 503 });
+    if ((activeJobs ?? []).some((job: { status: string }) => job.status === "queued" || job.status === "running")) {
+      return NextResponse.json({ error: "Diese Mission wird bereits über die Hintergrundwarteschlange ausgeführt.", code: "mission_queue_active" }, { status: 409 });
+    }
     userId = user.id;
   }
 
