@@ -1,28 +1,33 @@
 # Mission Execution
 
-The Mission Studio Research Agent runs a persisted, resumable execution loop.
+## Production behavior
 
-## Lifecycle
+The production executor currently performs one bounded stage per authenticated request. Mission Studio drives the repeated requests while the page is active. Completed research, verification and report stages are persisted, so a reload can resume the mission. Closing the browser stops further execution. The production version is not yet a detached background worker.
 
-1. A draft mission is planned into 3–8 ordered steps.
-2. `POST /api/missions/:id/execute` performs one stage per invocation: one Tavily Basic Search for a step without stored research, then model-assisted review of the saved excerpts on the next invocation.
-3. Each completed step is persisted before the next step starts.
-4. After all steps are reviewed, CTRLON synthesizes and stores the final report in `missions.result`.
-5. The Mission Studio continues invoking the endpoint and refreshes persisted state after every stage. Reloading the page does not discard progress; the user can resume a running mission.
+## Durable background execution (feature branch)
+
+The branch `architecture/durable-mission-worker` contains the implementation in progress for a browser-independent execution path:
+
+1. An authenticated user enqueues a ready or resumable mission through `POST /api/missions/:id/queue`.
+2. Supabase stores one active `mission_jobs` row per mission. Ownership is derived from the authenticated mission, never supplied by the browser.
+3. Cloudflare Cron calls `POST /api/internal/mission-worker` on a fixed schedule. The Cron Worker has no database credentials.
+4. The Vercel worker claims one due job using a service-role-only RPC and a lease token.
+5. The existing bounded mission executor performs one stage using the job lease, then the worker acknowledges or schedules a retry.
+6. Mission Studio only displays persisted state and polls while an active job exists. Closing the page does not cancel the job.
+
+The queue uses atomic claims, expiring leases, bounded retries and a retry ceiling. Delivery is at-least-once: if a provider succeeds but the checkpoint cannot be saved, that provider call may repeat. This can cause duplicate provider usage, so retries and provider budgets remain bounded.
 
 ## Safety and cost boundaries
 
-- Every request is authenticated and scoped to the current user's mission.
+- Every browser action is authenticated and scoped to the current user's mission.
+- Worker endpoints require a high-entropy shared secret and never accept an arbitrary mission ID for claiming.
+- Supabase service-role credentials remain server-side.
 - Models are selected only when OpenRouter reports exact zero input and output pricing. No paid fallback is attempted.
 - Tavily Basic Search is capped at five results per step and ten searches per mission.
-- Each step and the final report use persisted leases to prevent concurrent execution. A stale lease can be reclaimed after 90 seconds. Attempt counts, timestamps and retryability are retained in the mission state so failures can be diagnosed and resumed without losing completed work.
 - The report may cite only URLs present in saved research results.
-- Source excerpts are treated as untrusted input. Model-assisted source comparison is explicitly not represented as independent fact checking.
-- The executor performs one provider stage per HTTP request to keep serverless execution bounded. Persisted checkpoints make it resumable.
+- Source excerpts are treated as untrusted input. Model-assisted source comparison is not independent fact checking.
+- The worker executes one provider stage per job invocation. It does not execute arbitrary plugins, OAuth actions or external writes.
 
-## Current limitations
+## Rollout status
 
-- Each planned step currently receives one bounded search query, not open-ended iterative browsing.
-- Search results are excerpts, not full-page retrieval or independent primary-source verification.
-- Execution continues while the Mission Studio client is active. It resumes after reload, but it is not yet a detached background worker that runs after the browser is closed.
-- The user must explicitly start the mission. The client stops waiting after five consecutive lease conflicts instead of retrying indefinitely. No external actions, paid models, or connector writes are performed.
+The background queue, RPC migration, protected worker routes and Cloudflare scheduler source are on the feature branch only. They are not deployed or enabled in Production. The Supabase migration has not been applied, Cloudflare Worker has not been deployed, and no worker secret has been provisioned. Do not describe the application as background-autonomous until a closed-browser end-to-end production test succeeds.
