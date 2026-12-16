@@ -125,9 +125,8 @@ export default function MissionConsole() {
         const data = await response.json();
         if (response.status === 409 && (data.code === "step_claimed" || data.code === "report_claimed")) {
           claimConflicts += 1;
-          if (claimConflicts > 30) throw new Error("Ein anderer Ausführungslauf hält die Mission noch gesperrt. Bitte später fortsetzen.");
+          if (claimConflicts >= 5) throw new Error("Ein anderer Ausführungslauf hält die Mission noch gesperrt. CTRLON hat nach fünf Warteversuchen abgebrochen. Bitte später fortsetzen.");
           await new Promise((resolve) => window.setTimeout(resolve, 1500));
-          attempt -= 1;
           continue;
         }
         if (!response.ok) throw new Error(data.error ?? "Die Mission konnte nicht weiter ausgeführt werden.");
