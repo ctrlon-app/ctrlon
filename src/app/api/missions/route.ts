@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase";
 
 const createMissionSchema = z.object({
   title: z.string().trim().min(1).max(180),
@@ -27,13 +26,8 @@ export async function GET() {
     return NextResponse.json({ error: "Missionen konnten nicht geladen werden." }, { status: 500 });
   }
   const missionIds = (data ?? []).map((mission) => mission.id);
-  const admin = supabaseAdmin();
   const { data: jobs } = missionIds.length
-    ? await admin.from("mission_jobs")
-        .select("mission_id,status,available_at,attempt_count,last_error_code,last_error_at,updated_at")
-        .eq("user_id", user.id)
-        .in("mission_id", missionIds)
-        .order("updated_at", { ascending: false })
+    ? await supabase.rpc("list_my_mission_jobs", { p_mission_ids: missionIds })
     : { data: [] };
 
   const latestJobByMission = new Map<string, NonNullable<typeof jobs>[number]>();
