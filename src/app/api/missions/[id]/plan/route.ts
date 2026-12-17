@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { AIProviderError, createOpenRouterCompletion, listOpenRouterModels } from "@/lib/ai/openrouter";
+import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
 
 const planSchema = z.object({
   successCriteria: z.array(z.string().trim().min(1).max(400)).min(2).max(6),
@@ -56,22 +56,12 @@ export async function POST(
   }
 
   try {
-    const models = await listOpenRouterModels();
-    const freeModel = models.find((item) => {
-      const prompt = Number(item.pricing?.prompt);
-      const completion = Number(item.pricing?.completion);
-      return Number.isFinite(prompt) && Number.isFinite(completion) && prompt === 0 && completion === 0;
-    });
-    if (!freeModel) {
-      return NextResponse.json({
-        error: "Im aktuellen Modellkatalog wurde kein eindeutig kostenloses Modell gefunden.",
-        code: "no_verified_free_model",
-      }, { status: 503 });
-    }
+    const freeModel = await getVerifiedFreeChatModel();
 
     const completion = await createOpenRouterCompletion({
       model: freeModel.id,
       maxTokens: 2200,
+      reasoningEffort: "low",
       messages: [
         {
           role: "system",
