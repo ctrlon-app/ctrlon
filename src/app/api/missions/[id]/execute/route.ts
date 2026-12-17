@@ -180,9 +180,23 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   } catch (caught) {
     const retryable = caught instanceof AIProviderError ? caught.status >= 500 || caught.status === 429 : true;
     const errorCode = caught instanceof AIProviderError ? caught.code : "report_failed";
-    await supabase.from("missions").update({ verification: { status: "report_pending", attempt_count: Number(oldLease.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString(), last_error: errorCode, retryable } }).eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken });
-    if (caught instanceof AIProviderError) return NextResponse.json({ error: caught.message, code: caught.code, retryable }, { status: caught.status });
-    return NextResponse.json({ error: caught instanceof Error ? caught.message : "Der Abschlussbericht konnte nicht erstellt werden.", code: "report_failed", retryable: true }, { status: 502 });
+    await supabase.from("missions").update({
+      verification: {
+        status: "report_pending",
+        attempt_count: Number(oldLease.attempt_count ?? 0) + 1,
+        last_attempt_at: now.toISOString(),
+        last_error: errorCode,
+        retryable,
+      },
+    }).eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken });
+    if (caught instanceof AIProviderError) {
+      return NextResponse.json({ error: caught.message, code: caught.code, retryable }, { status: caught.status });
+    }
+    return NextResponse.json({
+      error: caught instanceof Error ? caught.message : "Der Abschlussbericht konnte nicht erstellt werden.",
+      code: "report_failed",
+      retryable: true,
+    }, { status: 502 });
   }
 }
 
