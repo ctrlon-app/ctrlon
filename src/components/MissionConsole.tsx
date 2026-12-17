@@ -190,6 +190,12 @@ export default function MissionConsole() {
     return mission.status;
   }
 
+  function missionDisplayStatus(mission: Mission): string {
+    if (mission.execution_job?.status === "queued") return "queued";
+    if (mission.execution_job?.status === "running") return "running";
+    return mission.status;
+  }
+
   useEffect(() => {
     if (!hasActiveMissions) return;
     const interval = window.setInterval(() => {
