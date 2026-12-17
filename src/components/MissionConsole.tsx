@@ -25,7 +25,7 @@ type Mission = {
       query: string;
       creditsUsed: number;
       results: Array<{ title: string; url: string; excerpt: string; score: number | null; publishedAt: string | null; sourceContentIsUnverified: boolean }>;
-    } };
+    }; execution?: { kind: "analysis" | "draft"; content: string; keyPoints?: string[]; limitations?: string[]; model?: string } };
   }>;
 };
 
