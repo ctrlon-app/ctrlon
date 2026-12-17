@@ -28,7 +28,6 @@ export default function ModelHub() {
   const promptPrice = pricePerMillion(selectedModel?.pricing?.prompt);
   const completionPrice = pricePerMillion(selectedModel?.pricing?.completion);
   const knownFree = promptPrice === 0 && completionPrice === 0;
-  const priceUnknown = promptPrice === null || completionPrice === null;
 
   useEffect(() => {
     let active = true;
