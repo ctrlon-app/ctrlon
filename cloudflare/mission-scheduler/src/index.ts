@@ -9,7 +9,7 @@ interface Env {
 }
 type WorkerResult =
   | { status: "idle" }
-  | { status: "processed"; jobId: string; missionId: string; outcome: "completed" | "requeued" | "failed" };
+  | { status: "processed"; jobId: string; missionId: string; outcome: "completed" | "requeued" | "failed"; retryAfterSeconds?: number };
 
 const MAX_STAGES_PER_RUN = 25;
 const STEP_TIMEOUT = "70 seconds";
@@ -66,7 +66,8 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
       if (result.status === "idle") return { status: "idle", processed };
       processed += 1;
       if (result.outcome === "requeued" && index + 1 < maxStages) {
-        await step.sleep("wait for retry backoff " + (index + 1), "20 seconds");
+        const delay = Math.max(1, Math.min(900, result.retryAfterSeconds ?? 20));
+        await step.sleep("wait for retry backoff " + (index + 1), delay + " seconds");
       }
       if (result.outcome === "failed") return { status: "job_failed", processed };
     }
