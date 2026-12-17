@@ -8,6 +8,7 @@ export type OpenRouterModel = {
   pricing?: { prompt?: string; completion?: string };
   architecture?: { modality?: string; input_modalities?: string[]; output_modalities?: string[] };
   supported_parameters?: string[];
+  endpoints?: string[];
 };
 
 export type ChatMessage = {
@@ -63,10 +64,31 @@ export async function listOpenRouterModels(): Promise<OpenRouterModel[]> {
     .slice(0, 200);
 }
 
+
+export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
+  const models = await listOpenRouterModels();
+  const candidates = ["meta/muse-ember-1.1:free", "openrouter/free"];
+  const model = candidates.map((id) => models.find((item) => item.id === id)).find((item) => {
+    if (!item) return false;
+    const prompt = Number(item.pricing?.prompt);
+    const completion = Number(item.pricing?.completion);
+    return Number.isFinite(prompt) && Number.isFinite(completion)
+      && prompt === 0 && completion === 0
+      && item.architecture?.input_modalities?.includes("text")
+      && item.architecture?.output_modalities?.includes("text")
+      && (item.endpoints?.includes("chat/completions") ?? true);
+  });
+  if (!model) {
+    throw new AIProviderError("Kein geprüftes kostenloses Textmodell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.", 503, "no_verified_free_chat_model");
+  }
+  return model;
+}
+
 export async function createOpenRouterCompletion(input: {
   model: string;
   messages: ChatMessage[];
   maxTokens?: number;
+  reasoningEffort?: "low" | "medium" | "high";
 }) {
   const apiKey = getApiKey();
   const response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
@@ -82,6 +104,7 @@ export async function createOpenRouterCompletion(input: {
       messages: input.messages,
       max_tokens: input.maxTokens ?? 1200,
       stream: false,
+      ...(input.reasoningEffort ? { reasoning: { effort: input.reasoningEffort } } : {}),
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(35000),
