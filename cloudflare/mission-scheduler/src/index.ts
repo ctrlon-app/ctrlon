@@ -16,7 +16,7 @@ const STEP_TIMEOUT = "70 seconds";
 
 async function hasValidSecret(request: Request, expected: string): Promise<boolean> {
   if (!expected) return false;
-  const supplied = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
+  const supplied = request.headers.get("x-ctrlon-worker-secret") ?? request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   if (!supplied || supplied.length !== expected.length) return false;
   const encoder = new TextEncoder();
   const [expectedHash, suppliedHash] = await Promise.all([
@@ -46,7 +46,7 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
           const response = await fetch(this.env.CTRLON_WORKER_URL, {
             method: "POST",
             headers: {
-              authorization: "Bearer " + this.env.CTRLON_WORKER_SECRET,
+              "x-ctrlon-worker-secret": this.env.CTRLON_WORKER_SECRET,
               "content-type": "application/json",
             },
             body: "{}",
@@ -77,7 +77,7 @@ export default {
       const response = await fetch(env.CTRLON_WORKER_URL, {
         method: "POST",
         headers: {
-          authorization: "Bearer " + env.CTRLON_WORKER_SECRET,
+          "x-ctrlon-worker-secret": env.CTRLON_WORKER_SECRET,
           "content-type": "application/json",
         },
         body: "{}",
