@@ -67,7 +67,7 @@ export async function listOpenRouterModels(): Promise<OpenRouterModel[]> {
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   const models = await listOpenRouterModels();
-  const candidates = ["meta/muse-ember-1.1:free", "openrouter/free"];
+  const candidates = ["meta/muse-ember-1.1:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free"];
   const model = candidates.map((id) => models.find((item) => item.id === id)).find((item) => {
     if (!item) return false;
     const prompt = Number(item.pricing?.prompt);
