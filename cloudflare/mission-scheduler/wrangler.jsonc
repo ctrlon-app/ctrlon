@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-16",
   "workers_dev": true,
+  "previews": {},
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "workflows": [
     {
@@ -13,6 +14,6 @@
       "concurrency": { "limit": 1 }
     }
   ],
-  "triggers": { "crons": ["*/5 * * * *"] },
+  "triggers": { "crons": ["*/30 * * * *"] },
   "vars": { "CTRLON_WORKER_URL": "https://ctrlon.app/api/internal/mission-worker" }
 }
