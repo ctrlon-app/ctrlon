@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - architecture/durable-mission-worker
+      - main
     paths:
       - "supabase/migrations/**"
       - "supabase/tests/**"
@@ -18,24 +19,18 @@ permissions:
 jobs:
   postgres-integration:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ctrlon_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d ctrlon_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install PostgreSQL on runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client
+          PG_VERSION="$(ls /etc/postgresql | sort -V | tail -n 1)"
+          sudo pg_ctlcluster "$PG_VERSION" main start
+          sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
+          sudo -u postgres createdb ctrlon_test
       - name: Run migration and queue integration tests
         env:
           PGHOST: localhost
