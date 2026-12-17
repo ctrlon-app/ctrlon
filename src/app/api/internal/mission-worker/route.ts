@@ -53,13 +53,9 @@ export async function POST(request: Request) {
   }
 
   if (response.ok) {
-    const { data: acknowledged, error: ackError } = await supabase.rpc("acknowledge_mission_job", {
-      p_job_id: job.id,
-      p_lease_token: job.lease_token,
-    });
-    if (ackError || !acknowledged) return NextResponse.json({ error: "Job acknowledgement failed", code: "job_ack_failed" }, { status: 503 });
     let result: ExecutorSuccess = {};
-    try { result = await response.json() as ExecutorSuccess; } catch { /* malformed success response is retried below */ }
+    try { result = await response.json() as ExecutorSuccess; } catch { /* malformed success response is handled below */ }
+
     if (result.status !== "completed" && result.status !== "step_completed" && result.status !== "research_completed") {
       const { data: failed, error: failError } = await supabase.rpc("fail_mission_job", {
         p_job_id: job.id,
@@ -69,8 +65,21 @@ export async function POST(request: Request) {
       });
       if (failError || !failed) return NextResponse.json({ error: "Job failure state could not be persisted", code: "job_failure_persist_failed" }, { status: 503 });
       const retryAt = failed.available_at ? new Date(failed.available_at).getTime() : Date.now();
-      return NextResponse.json({ status: "processed", jobId: job.id, missionId: job.mission_id, outcome: failed.status === "failed" ? "failed" : "requeued", retryAfterSeconds: failed.status === "queued" ? Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)) : undefined });
+      return NextResponse.json({
+        status: "processed",
+        jobId: job.id,
+        missionId: job.mission_id,
+        outcome: failed.status === "failed" ? "failed" : "requeued",
+        retryAfterSeconds: failed.status === "queued" ? Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)) : undefined,
+      });
     }
+
+    const { data: acknowledged, error: ackError } = await supabase.rpc("acknowledge_mission_job", {
+      p_job_id: job.id,
+      p_lease_token: job.lease_token,
+    });
+    if (ackError || !acknowledged) return NextResponse.json({ error: "Job acknowledgement failed", code: "job_ack_failed" }, { status: 503 });
+
     return NextResponse.json({
       status: "processed",
       jobId: job.id,
