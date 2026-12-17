@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
 import { ResearchProviderError, searchTavily } from "@/lib/research/tavily";
 
-export const maxDuration = 60;
+export const maxDuration = 40;
 const MAX_REPORT_ATTEMPTS = 3;
 const LEASE_MS = 90_000;
 const reviewSchema = z.object({
