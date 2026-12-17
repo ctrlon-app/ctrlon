@@ -331,10 +331,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
             generationWarning,
           };
         })();
-    const { data: saved, error: saveError } = await supabase.from("missions").update({ status: "completed", result, completed_at: new Date().toISOString(), verification: { status: "report_ready", model: modelId, generated_at: result.generatedAt, generation_warning: generationWarning } }).eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
+    const finalStatus = generationWarning ? "partial" : "completed";
+    const { data: saved, error: saveError } = await supabase.from("missions").update({ status: finalStatus, result, completed_at: new Date().toISOString(), verification: { status: "report_ready", model: modelId, generated_at: result.generatedAt, generation_warning: generationWarning } }).eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
     if (saveError || !saved) throw new Error("Der Abschlussbericht konnte nicht dauerhaft gespeichert werden.");
-    await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "mission.completed", payload: { model: modelId, source_count: uniqueUrls.length, step_count: steps.length, generation_warning: generationWarning } });
-    return NextResponse.json({ status: "completed", result, progress: { completed: steps.length, total: steps.length } });
+    await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: finalStatus === "partial" ? "mission.partial" : "mission.completed", payload: { model: modelId, source_count: uniqueUrls.length, step_count: steps.length, generation_warning: generationWarning } });
+    return NextResponse.json({ status: finalStatus, result, progress: { completed: steps.length, total: steps.length } });
   } catch (caught) {
     const retryable = caught instanceof AIProviderError ? caught.status >= 500 || caught.status === 429 : true;
     const errorCode = caught instanceof AIProviderError ? caught.code : "report_failed";
