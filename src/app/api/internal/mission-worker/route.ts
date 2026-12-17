@@ -108,11 +108,12 @@ export async function POST(request: Request) {
     "reasoning_without_text",
     "completion_truncated",
   ].includes(body.code ?? "");
+  const retryable = body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409);
   const { data: failed, error: failError } = await supabase.rpc("fail_mission_job", {
     p_job_id: job.id,
     p_lease_token: job.lease_token,
     p_error_code: body.code ?? "executor_http_" + response.status,
-    p_retryable: body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409),
+    p_retryable: retryable,
   });
   if (failError || !failed) return NextResponse.json({ error: "Job failure state could not be persisted", code: "job_failure_persist_failed" }, { status: 503 });
   const retryAt = failed.available_at ? new Date(failed.available_at).getTime() : Date.now();
