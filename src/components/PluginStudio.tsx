@@ -3,28 +3,34 @@ import { useEffect, useMemo, useState } from "react";
 type Capability={key:string;label:string;description:string;risk:"low"|"medium"|"high";requiresApproval:boolean};
 type Plugin={key:string;name:string;category:string;description:string;transport:string;capabilities:Capability[]};
 type Integration={id:string;plugin_key:string;status:string};
+type PluginPayload={catalog:Plugin[];integrations:Integration[]};
 const categories:Record<string,string>={productivity:"Produktivität",development:"Entwicklung",infrastructure:"Infrastruktur",automation:"Automatisierung",research:"Recherche"};
+async function fetchPluginCatalog(signal?:AbortSignal):Promise<PluginPayload>{
+ const r=await fetch("/api/plugins",{cache:"no-store",signal});
+ const d=await r.json();
+ if(!r.ok)throw new Error(d.error??"Katalog konnte nicht geladen werden.");
+ return {catalog:d.catalog??[],integrations:d.integrations??[]};
+}
 export default function PluginStudio(){
  const [catalog,setCatalog]=useState<Plugin[]>([]),[integrations,setIntegrations]=useState<Integration[]>([]);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(""),[error,setError]=useState("");
- async function load(signal?: AbortSignal, showLoading = false) {
-  if (showLoading) setLoading(true);
-  try {
-   const r=await fetch("/api/plugins",{cache:"no-store",signal});
-   const d=await r.json();
-   if(!r.ok)throw new Error(d.error??"Katalog konnte nicht geladen werden.");
-   setCatalog(d.catalog??[]);
-   setIntegrations(d.integrations??[]);
-   setError("");
-  }catch(e){
-   if(e instanceof Error && e.name==="AbortError")return;
+ useEffect(()=>{
+  const controller=new AbortController();
+  void fetchPluginCatalog(controller.signal).then(({catalog,integrations})=>{
+   setCatalog(catalog);setIntegrations(integrations);setError("");
+  }).catch(e=>{
+   if(e instanceof Error&&e.name==="AbortError")return;
    setError(e instanceof Error?e.message:"Unbekannter Fehler.");
-  }finally{
-   if(!signal?.aborted && showLoading)setLoading(false);
-  }
- }
- useEffect(()=>{const controller=new AbortController();void load(controller.signal, true);return()=>controller.abort();},[]);
+  }).finally(()=>{
+   if(!controller.signal.aborted)setLoading(false);
+  });
+  return()=>controller.abort();
+ },[]);
  const registered=useMemo(()=>new Set(integrations.map(x=>x.plugin_key)),[integrations]);
+ async function load(){
+  try{const data=await fetchPluginCatalog();setCatalog(data.catalog);setIntegrations(data.integrations);setError("");}
+  catch(e){setError(e instanceof Error?e.message:"Unbekannter Fehler.");}
+ }
  async function register(key:string){setBusy(key);setError("");try{const r=await fetch("/api/plugins",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pluginKey:key})});const d=await r.json();if(!r.ok)throw new Error(d.error??"Registrierung fehlgeschlagen.");await load();}catch(e){setError(e instanceof Error?e.message:"Unbekannter Fehler.");}finally{setBusy("");}}
  return <div className="space-y-8">
   <section className="rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">CAPABILITY REGISTRY</p><h1 className="mt-3 text-3xl font-semibold">Plugin Studio</h1><p className="mt-3 max-w-3xl text-sm leading-relaxed text-violet-100/60">CTRLON ordnet Integrationen nach ihren Fähigkeiten. Die Mission Engine soll später passende, freigegebene Fähigkeiten selbst auswählen.</p><div className="mt-5 flex flex-wrap gap-2 text-xs"><span className="rounded-full border border-violet-300/20 px-3 py-1 text-violet-200">Modellunabhängig</span><span className="rounded-full border border-violet-300/20 px-3 py-1 text-violet-200">MCP · REST · Native</span><span className="rounded-full border border-violet-300/20 px-3 py-1 text-violet-200">Freigaben standardmäßig aktiv</span></div></section>
