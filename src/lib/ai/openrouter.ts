@@ -68,7 +68,6 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   const candidates = [
     "meta/muse-ember-1.1:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "openrouter/free",
   ];
 
   // Probe candidates concurrently. Sequential 15-second catalogue requests
@@ -106,11 +105,16 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     );
   }
 
-  throw new AIProviderError(
-    "Kein geprüftes kostenloses Textmodell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.",
-    503,
-    "no_verified_free_chat_model",
-  );
+  // OpenRouter documents this router as a zero-priced route that selects
+  // only currently available free models and filters for request capabilities.
+  // Use it when named free catalogue entries are unavailable or have rotated.
+  return {
+    id: "openrouter/free",
+    name: "OpenRouter Free Models Router",
+    pricing: { prompt: "0", completion: "0" },
+    architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+    endpoints: ["/api/v1/chat/completions"],
+  };
 }
 
 export async function createOpenRouterCompletion(input: {
