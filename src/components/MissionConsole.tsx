@@ -338,6 +338,7 @@ export default function MissionConsole() {
                   <span className="text-xs text-violet-100/50">{mission.result.verification?.notice ?? "Seitenmodell geprüft · Skripte nicht ausgeführt"}</span>
                   <button type="button" onClick={() => downloadWebsite(mission.result!)} className="rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400">HTML herunterladen</button>
                 </div>
+                {mission.result.generationMode === "template_fallback" ? <p className="border-t border-violet-300/10 bg-amber-300/5 px-4 py-3 text-xs text-amber-100/80">CTRLON hat eine Startvorlage erstellt, weil gerade kein verwertbares kostenloses KI-Modell verfügbar war. Bitte Inhalte, Kontaktdaten und Aussagen vor Veröffentlichung ergänzen und prüfen.</p> : null}
               </div> : null}
               {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void buildWebsite(mission.id)} disabled={buildingId === mission.id} className="mt-4 w-full rounded-xl bg-violet-500 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
                 {buildingId === mission.id ? "Website wird gebaut …" : "Website erstellen"}
