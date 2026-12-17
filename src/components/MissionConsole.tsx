@@ -40,7 +40,7 @@ export default function MissionConsole() {
   const [title, setTitle] = useState("");
   const [goal, setGoal] = useState("");
   const [autonomyLevel, setAutonomyLevel] = useState("supervised");
-  const [outputType, setOutputType] = useState<"website" | "mission">("website");
+  const [outputType, setOutputType] = useState<"website" | "mission">("mission");
   const [busy, setBusy] = useState(false);
   const [planningId, setPlanningId] = useState<string | null>(null);
   const [buildingId, setBuildingId] = useState<string | null>(null);
@@ -221,7 +221,7 @@ export default function MissionConsole() {
       if (!missionId) throw new Error("Projekt wurde angelegt, aber die Projekt-ID fehlt.");
       setTitle("");
       setGoal("");
-      setNotice("Projekt angelegt. CTRLON Studio erstellt jetzt die Website …");
+      setNotice(outputType === "website" ? "Projekt angelegt. CTRLON erstellt jetzt die Website …" : "Mission angelegt. CTRLON erstellt jetzt den Arbeitsplan …");
       await load();
       if (outputType === "website") {
         await buildWebsite(missionId);
@@ -241,14 +241,14 @@ export default function MissionConsole() {
     <div className="mission-console grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <form onSubmit={submit} className="ctrlon-panel h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">CTRLON STUDIO</p>
-        <h2 className="mt-2 text-xl font-semibold">Was möchtest du erstellen?</h2>
+        <h2 className="mt-2 text-xl font-semibold">Welches Ziel soll CTRLON bearbeiten?</h2>
         <label className="mt-6 block text-sm text-violet-100/80">Projektname</label>
         <input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)}
-          placeholder="z. B. Website für ein IT-Unternehmen"
+          placeholder="z. B. Wettbewerbsanalyse, Marktübersicht, Prozessoptimierung"
           className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white outline-none focus:border-violet-400" />
         <label className="mt-4 block text-sm text-violet-100/80">Ziel und Kontext</label>
         <textarea required maxLength={12000} rows={6} value={goal} onChange={(event) => setGoal(event.target.value)}
-          placeholder="Beschreibe deine Idee, Zielgruppe, gewünschte Funktionen und den Stil. CTRLON erstellt daraus direkt eine erste Website."
+          placeholder="Beschreibe den Auftrag, den Kontext und das gewünschte Ergebnis. CTRLON erstellt einen Arbeitsplan und bearbeitet die Aufgabe."
           className="mt-2 w-full resize-y rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white outline-none focus:border-violet-400" />
         <label className="mt-4 block text-sm text-violet-100/80">Was soll CTRLON liefern?</label>
         <select value={outputType} onChange={(event) => setOutputType(event.target.value as "website" | "mission")}
@@ -263,7 +263,7 @@ export default function MissionConsole() {
           <option value="supervised">Begleitet: Freigaben bei kritischen Aktionen</option>
           <option value="autonomous">Autonom: nur innerhalb freigegebener Grenzen</option>
         </select>
-        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">{outputType === "website" ? "CTRLON erstellt eine Vorschau und eine herunterladbare HTML-Datei. Die Erstellung nutzt ausschließlich ein als kostenlos ausgewiesenes Modell." : "CTRLON plant die Aufgabe und reiht sie zur serverseitigen Ausführung ein. Kostenpflichtige Modelle werden nicht automatisch verwendet."}</p>
+        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">{outputType === "website" ? "CTRLON erstellt eine Vorschau und eine herunterladbare HTML-Datei. Die Erstellung nutzt ausschließlich ein als kostenlos ausgewiesenes Modell." : "CTRLON erstellt einen Arbeitsplan mit Recherche-, Analyse- und Entwurfsschritten und reiht die Mission zur serverseitigen Ausführung ein."}</p>
         {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
         {notice && <p role="status" className="mt-4 text-sm text-emerald-300">{notice}</p>}
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
@@ -279,7 +279,7 @@ export default function MissionConsole() {
         </div>
         <div className="mt-7 space-y-6">
           {missions.length === 0 ? (
-            <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch kein Projekt vorhanden. Beschreibe links dein Ziel und CTRLON erstellt das erste Ergebnis.</div>
+            <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Mission vorhanden. Beschreibe links deinen Auftrag und CTRLON plant die Bearbeitung.</div>
           ) : missions.map((mission) => (
             <article key={mission.id} className="ctrlon-panel rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
