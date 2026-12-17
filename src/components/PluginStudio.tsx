@@ -7,8 +7,7 @@ const categories:Record<string,string>={productivity:"Produktivität",developmen
 export default function PluginStudio(){
  const [catalog,setCatalog]=useState<Plugin[]>([]),[integrations,setIntegrations]=useState<Integration[]>([]);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(""),[error,setError]=useState("");
- async function load(signal?: AbortSignal, showLoading = false) {
-  if (showLoading) setLoading(true);
+ async function load(signal?: AbortSignal) {
   try {
    const r=await fetch("/api/plugins",{cache:"no-store",signal});
    const d=await r.json();
@@ -20,10 +19,10 @@ export default function PluginStudio(){
    if(e instanceof Error && e.name==="AbortError")return;
    setError(e instanceof Error?e.message:"Unbekannter Fehler.");
   }finally{
-   if(!signal?.aborted && showLoading)setLoading(false);
+   if(!signal?.aborted)setLoading(false);
   }
  }
- useEffect(()=>{const controller=new AbortController();void load(controller.signal, true);return()=>controller.abort();},[]);
+ useEffect(()=>{const controller=new AbortController();void Promise.resolve().then(()=>load(controller.signal));return()=>controller.abort();},[]);
  const registered=useMemo(()=>new Set(integrations.map(x=>x.plugin_key)),[integrations]);
  async function register(key:string){setBusy(key);setError("");try{const r=await fetch("/api/plugins",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pluginKey:key})});const d=await r.json();if(!r.ok)throw new Error(d.error??"Registrierung fehlgeschlagen.");await load();}catch(e){setError(e instanceof Error?e.message:"Unbekannter Fehler.");}finally{setBusy("");}}
  return <div className="space-y-8">
