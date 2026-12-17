@@ -49,7 +49,7 @@ export async function searchTavily(query: string) {
       safe_search: true,
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(15000),
   });
 
   const payload: unknown = await response.json().catch(() => null);
