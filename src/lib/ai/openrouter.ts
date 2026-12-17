@@ -94,6 +94,7 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
       Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
       && hasTextInput && hasTextOutput
+      && (model.supported_parameters?.includes("response_format") ?? false)
     ) return model;
   }
 
@@ -114,6 +115,7 @@ export async function createOpenRouterCompletion(input: {
   messages: ChatMessage[];
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high";
+  responseFormat?: "json_object";
 }) {
   const apiKey = getApiKey();
   const response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
@@ -130,6 +132,7 @@ export async function createOpenRouterCompletion(input: {
       max_tokens: input.maxTokens ?? 1200,
       stream: false,
       ...(input.reasoningEffort ? { reasoning: { effort: input.reasoningEffort } } : {}),
+      ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(25_000),
