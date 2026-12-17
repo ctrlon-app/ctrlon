@@ -184,3 +184,10 @@ button:disabled { cursor: not-allowed; }
   }
   .ctrlon-panel { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 0 14px rgba(139,92,246,.16); }
 }
+
+
+/* Mission Studio: prevent decorative panel motion from overlapping the mission list and section heading. */
+.mission-console { position: relative; isolation: isolate; }
+.mission-console > *, .mission-console section { min-width: 0; }
+.mission-console .ctrlon-panel { animation: none !important; translate: none !important; }
+.mission-console .ctrlon-panel:hover { transform: none !important; }
