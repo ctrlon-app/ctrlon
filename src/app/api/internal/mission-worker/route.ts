@@ -76,10 +76,13 @@ export async function POST(request: Request) {
     p_retryable: body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409),
   });
   if (failError || !failed) return NextResponse.json({ error: "Job failure state could not be persisted", code: "job_failure_persist_failed" }, { status: 503 });
+  const retryAt = failed.available_at ? new Date(failed.available_at).getTime() : Date.now();
+  const retryAfterSeconds = Math.max(1, Math.ceil((retryAt - Date.now()) / 1000));
   return NextResponse.json({
     status: "processed",
     jobId: job.id,
     missionId: job.mission_id,
     outcome: failed.status === "failed" ? "failed" : "requeued",
+    retryAfterSeconds: failed.status === "queued" ? retryAfterSeconds : undefined,
   });
 }
