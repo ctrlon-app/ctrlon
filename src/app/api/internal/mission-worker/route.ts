@@ -15,6 +15,7 @@ function hasValidWorkerSecret(request: Request): boolean {
 
 type ClaimedJob = { id: string; mission_id: string; lease_token: string; attempt_count: number };
 type ExecutorError = { code?: string; retryable?: boolean };
+type ExecutorSuccess = { status?: string; retryable?: boolean };
 
 export async function POST(request: Request) {
   if (!hasValidWorkerSecret(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -57,13 +58,25 @@ export async function POST(request: Request) {
       p_lease_token: job.lease_token,
     });
     if (ackError || !acknowledged) return NextResponse.json({ error: "Job acknowledgement failed", code: "job_ack_failed" }, { status: 503 });
-    let result: { status?: string } = {};
-    try { result = await response.json() as { status?: string }; } catch { /* completed response may be empty */ }
+    let result: ExecutorSuccess = {};
+    try { result = await response.json() as ExecutorSuccess; } catch { /* malformed success response is retried below */ }
+    if (result.status !== "completed" && result.status !== "step_completed" && result.status !== "research_completed") {
+      const { data: failed, error: failError } = await supabase.rpc("fail_mission_job", {
+        p_job_id: job.id,
+        p_lease_token: job.lease_token,
+        p_error_code: "executor_invalid_success_response",
+        p_retryable: true,
+      });
+      if (failError || !failed) return NextResponse.json({ error: "Job failure state could not be persisted", code: "job_failure_persist_failed" }, { status: 503 });
+      const retryAt = failed.available_at ? new Date(failed.available_at).getTime() : Date.now();
+      return NextResponse.json({ status: "processed", jobId: job.id, missionId: job.mission_id, outcome: failed.status === "failed" ? "failed" : "requeued", retryAfterSeconds: failed.status === "queued" ? Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)) : undefined });
+    }
     return NextResponse.json({
       status: "processed",
       jobId: job.id,
       missionId: job.mission_id,
       outcome: result.status === "completed" ? "completed" : "requeued",
+      retryAfterSeconds: result.status === "completed" ? undefined : 1,
     });
   }
 
