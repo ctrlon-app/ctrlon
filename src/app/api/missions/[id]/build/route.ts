@@ -16,7 +16,8 @@ function parseJson(content: string): unknown {
 
 function buildFallbackSite(projectName: string, goal: string) {
   const name = projectName.trim().slice(0, 80) || "Dein neues Projekt";
-  const brief = goal.trim().replace(/\\s+/g, " ").slice(0, 360) || "Eine klare digitale Lösung für die täglichen Aufgaben.";
+  const rawBrief = goal.trim().replace(/\s+/g, " ").slice(0, 360);
+  const brief = rawBrief.length >= 20 ? rawBrief : (rawBrief ? rawBrief + " – ein digitaler Auftritt, der das Vorhaben verständlich präsentiert." : "Eine klare digitale Lösung für die täglichen Aufgaben.");
   const theme = {
     background: "#0B1020",
     surface: "#141C30",
@@ -96,7 +97,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
               "Verwende keine erfundenen Kundenlogos, konkreten Auszeichnungen, überprüfbaren Marktanteile oder falschen Kundenbewertungen. Testimonials müssen als illustrative Beispieltexte formuliert sein, wenn keine echten Stimmen vorliegen.",
               "Vermeide Platzhaltertexte. Nutze eine klare visuelle Idee, präzise Headlines und ausreichend Weißraum. Wähle eine passende Palette und Schrift.",
               "Externe Links nur als https:// oder interne Anker wie #kontakt. Keine Skripte oder HTML-Tags im JSON.",
-            ].join("\\n"),
+            ].join("\n"),
           },
           { role: "user", content: JSON.stringify({ projectName: mission.title, goal: mission.goal, output: "A polished, mobile-responsive website ready for preview and standalone HTML export." }) },
         ],
@@ -105,7 +106,6 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       if (!parsed.success) throw new AIProviderError("Die KI lieferte keine gültige Website-Struktur.", 502, "invalid_site_config");
       siteConfig = parsed.data;
     } catch (error) {
-      if (!(error instanceof AIProviderError) || !["no_verified_free_chat_model", "model_catalog_unavailable", "provider_request_failed", "empty_model_response", "invalid_model_response"].includes(error.code)) throw error;
       generationMode = "template_fallback";
       siteConfig = buildFallbackSite(mission.title, mission.goal);
     }
@@ -126,6 +126,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         checks: ["typed schema", "safe text escaping", "validated color tokens", "responsive layout"],
         notice: generationMode === "template_fallback" ? "Deterministische Vorlage: Inhalt vor Veröffentlichung vervollständigen und fachlich prüfen." : "KI-generierte Struktur: Inhalt vor Veröffentlichung prüfen.",
       },
+      generationWarning: generationMode === "template_fallback" ? "Die kostenlose KI-Erstellung war nicht verfügbar; CTRLON hat eine deterministische Startvorlage erzeugt." : null,
     };
 
     const { data: saved, error: saveError } = await supabase.from("missions")
