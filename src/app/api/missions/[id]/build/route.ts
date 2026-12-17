@@ -92,7 +92,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
               "navbar.props: brand, links [{label,href}], cta. hero.props: eyebrow optional, headline, subheadline, primaryCta, secondaryCta optional.",
               "features.props: title, subtitle optional, items [{title,description,icon?}] (3-6 Items). stats.props: items [{value,label}] (2-4 Items).",
               "testimonials.props: title, items [{quote,name,role?}] (1-3 Items). faq.props: title, items [{question,answer}] (3-6 Items).",
-              "cta.props: headline, subheadline optional, buttonText. footer.props: brand,text,links [{label,href}].",
+              "cta.props: headline, subheadline optional, buttonText, optional email. Set email only if the user explicitly provided a contact email. If no email was provided, omit it. footer.props: brand,text,links [{label,href}].",
               "Verwende keine erfundenen Kundenlogos, konkreten Auszeichnungen, überprüfbaren Marktanteile oder falschen Kundenbewertungen. Testimonials müssen als illustrative Beispieltexte formuliert sein, wenn keine echten Stimmen vorliegen.",
               "Vermeide Platzhaltertexte. Nutze eine klare visuelle Idee, präzise Headlines und ausreichend Weißraum. Wähle eine passende Palette und Schrift.",
               "Externe Links nur als https:// oder interne Anker wie #kontakt. Keine Skripte oder HTML-Tags im JSON.",
