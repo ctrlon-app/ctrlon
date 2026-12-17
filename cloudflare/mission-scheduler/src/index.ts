@@ -67,7 +67,7 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
 
       if (result.status === "idle") return { status: "idle", processed };
       processed += 1;
-      if (result.outcome === "requeued") {
+      if (result.outcome === "requeued" && (result.retryAfterSeconds ?? 30) > 1) {
         const delay = Math.max(1, Math.min(MAX_RETRY_WAIT_SECONDS, result.retryAfterSeconds ?? 30));
         await step.sleep("wait for persisted retry " + (index + 1), delay + " seconds");
       }
