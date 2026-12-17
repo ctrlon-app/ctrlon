@@ -68,7 +68,12 @@ export default function MissionConsole() {
       const response = await fetch(`/api/missions/${missionId}/build`, { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Die Website konnte nicht erstellt werden.");
-      setNotice(`Website erstellt und gespeichert mit ${data.result?.model ?? "dem kostenlosen Modell"}.`);
+      const generationLabel = data.result?.generationMode === "template_fallback"
+        ? "der gekennzeichneten CTRLON-Startvorlage"
+        : data.result?.model
+          ? `dem kostenlosen Modell ${data.result.model}`
+          : "CTRLON";
+      setNotice(`Website erstellt und gespeichert mit ${generationLabel}.`);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Die Website konnte nicht erstellt werden.");
@@ -263,7 +268,7 @@ export default function MissionConsole() {
           <option value="supervised">Begleitet: Freigaben bei kritischen Aktionen</option>
           <option value="autonomous">Autonom: nur innerhalb freigegebener Grenzen</option>
         </select>
-        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">{outputType === "website" ? "CTRLON erstellt eine Vorschau und eine herunterladbare HTML-Datei. Die Erstellung nutzt ausschließlich ein als kostenlos ausgewiesenes Modell." : "CTRLON plant die Aufgabe und reiht sie zur serverseitigen Ausführung ein. Kostenpflichtige Modelle werden nicht automatisch verwendet."}</p>
+        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">{outputType === "website" ? "CTRLON erstellt eine Vorschau und eine herunterladbare HTML-Datei. Ein kostenloses KI-Modell wird bevorzugt. Ist keines verfügbar, nutzt CTRLON eine gekennzeichnete Startvorlage. Es gibt keinen kostenpflichtigen Fallback." : "CTRLON plant die Aufgabe und reiht sie zur serverseitigen Ausführung ein. Kostenpflichtige Modelle werden nicht automatisch verwendet."}</p>
         {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
         {notice && <p role="status" className="mt-4 text-sm text-emerald-300">{notice}</p>}
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
