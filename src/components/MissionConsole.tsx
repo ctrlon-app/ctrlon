@@ -89,7 +89,7 @@ export default function MissionConsole() {
     URL.revokeObjectURL(url);
   }
 
-  async function createPlan(missionId: string) {
+  async function createPlan(missionId: string): Promise<boolean> {
     setPlanningId(missionId);
     setError("");
     setNotice("");
@@ -99,8 +99,10 @@ export default function MissionConsole() {
       if (!response.ok) throw new Error(data.error ?? "Der Missionsplan konnte nicht erstellt werden.");
       setNotice(data.warning ?? `Plan erstellt: ${data.stepsCreated} Arbeitsschritte mit dem Modell ${data.model}.`);
       await load();
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Der Missionsplan konnte nicht erstellt werden.");
+      return false;
     } finally {
       setPlanningId(null);
     }
@@ -191,12 +193,6 @@ export default function MissionConsole() {
     return mission.status;
   }
 
-  function missionDisplayStatus(mission: Mission): string {
-    if (mission.execution_job?.status === "queued") return "queued";
-    if (mission.execution_job?.status === "running") return "running";
-    return mission.status;
-  }
-
   useEffect(() => {
     if (!hasActiveMissions) return;
     const interval = window.setInterval(() => {
@@ -230,8 +226,8 @@ export default function MissionConsole() {
       if (outputType === "website") {
         await buildWebsite(missionId);
       } else {
-        await createPlan(missionId);
-        await executeMission(missionId);
+        const planned = await createPlan(missionId);
+        if (planned) await executeMission(missionId);
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Das Projekt konnte nicht erstellt werden.");
