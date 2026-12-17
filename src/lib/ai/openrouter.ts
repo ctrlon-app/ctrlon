@@ -35,7 +35,7 @@ function getApiKey() {
   return key;
 }
 
-export async function listOpenRouterModels(query?: string): Promise<OpenRouterModel[]> {
+export async function listOpenRouterModels(query?: string, timeoutMs = 15000): Promise<OpenRouterModel[]> {
   const params = new URLSearchParams({
     output_modalities: "text",
     input_modalities: "text",
@@ -48,7 +48,7 @@ export async function listOpenRouterModels(query?: string): Promise<OpenRouterMo
   const response = await fetch(`${OPENROUTER_API_URL}/models?${params.toString()}`, {
     headers: { Accept: "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {
@@ -71,11 +71,16 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     "openrouter/free",
   ];
 
-  for (const id of candidates) {
-    // Search one exact model at a time: the unfiltered catalogue is large and
-    // slicing its first 200 entries can silently hide a valid free model.
-    const models = await listOpenRouterModels(id);
-    const model = models.find((item) => item.id === id);
+  // Probe candidates concurrently. Sequential 15-second catalogue requests
+  // could consume 45 seconds before a mission even started its model call.
+  const lookups = await Promise.allSettled(
+    candidates.map((id) => listOpenRouterModels(id, 7000)),
+  );
+
+  for (let index = 0; index < candidates.length; index += 1) {
+    const lookup = lookups[index];
+    if (lookup.status !== "fulfilled") continue;
+    const model = lookup.value.find((item) => item.id === candidates[index]);
     if (!model) continue;
 
     const prompt = Number(model.pricing?.prompt);
@@ -89,6 +94,14 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
       && prompt === 0 && completion === 0
       && hasTextInput && hasTextOutput && hasChatEndpoint
     ) return model;
+  }
+
+  if (lookups.every((lookup) => lookup.status === "rejected")) {
+    throw new AIProviderError(
+      "Die Modellliste von OpenRouter ist derzeit nicht erreichbar.",
+      502,
+      "model_catalog_unavailable",
+    );
   }
 
   throw new AIProviderError(
