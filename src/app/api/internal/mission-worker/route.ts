@@ -2,7 +2,7 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
-export const maxDuration = 60;
+export const maxDuration = 45;
 
 function hasValidWorkerSecret(request: Request): boolean {
   const expected = process.env.CTRLON_WORKER_SECRET;
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
         "content-type": "application/json",
       },
       body: JSON.stringify({ jobId: job.id, leaseToken: job.lease_token }),
-      signal: AbortSignal.timeout(52_000),
+      signal: AbortSignal.timeout(35_000),
       cache: "no-store",
     });
   } catch {
