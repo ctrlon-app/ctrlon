@@ -97,14 +97,6 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     ) return model;
   }
 
-  if (lookups.every((lookup) => lookup.status === "rejected")) {
-    throw new AIProviderError(
-      "Die Modellliste von OpenRouter ist derzeit nicht erreichbar.",
-      502,
-      "model_catalog_unavailable",
-    );
-  }
-
   // OpenRouter documents this router as a zero-priced route that selects
   // only currently available free models and filters for request capabilities.
   // Use it when named free catalogue entries are unavailable or have rotated.
