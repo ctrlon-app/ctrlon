@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
-import { siteConfigSchema } from "@/lib/sites/schema";
+import { siteConfigSchema, type SiteConfig } from "@/lib/sites/schema";
 import { renderSiteHtml } from "@/lib/sites/render-html";
 
 export const maxDuration = 40;
@@ -30,7 +30,7 @@ function buildFallbackSite(projectName: string, goal: string) {
     name,
     theme,
     blocks: [
-      { type: "navbar", props: { brand: name, links: [{ label: "Leistungen", href: "#leistungen" }, { label: "Über uns", href: "#ueber-uns" }, { label: "Kontakt", href: "#kontakt" }], cta: "Gespräch vereinbaren" } },
+      { type: "navbar", props: { brand: name, links: [{ label: "Leistungen", href: "#leistungen" }, { label: "Über uns", href: "#leistungen" }, { label: "Kontakt", href: "#kontakt" }], cta: "Gespräch vereinbaren" } },
       { type: "hero", props: { eyebrow: "Eine klare Idee. Ein starker Auftritt.", headline: name + " – weniger Komplexität, mehr Wirkung.", subheadline: brief, primaryCta: "Projekt besprechen", secondaryCta: "Leistungen entdecken" } },
       { type: "features", props: { title: "Was wir möglich machen", subtitle: "Ein fokussierter Überblick über den Nutzen und die nächsten Schritte.", items: [
         { title: "Klarer Fokus", description: "Wir richten den Auftritt konsequent am eigentlichen Ziel und an den Menschen aus, die ihn nutzen." },
@@ -71,7 +71,8 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   try {
     let model: string | null = null;
     let generationMode: "model" | "template_fallback" = "model";
-    let siteConfig;
+    let generationWarning: string | null = null;
+    let siteConfig: SiteConfig;
 
     try {
       const selectedModel = await getVerifiedFreeChatModel();
@@ -107,6 +108,11 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       siteConfig = parsed.data;
     } catch (error) {
       generationMode = "template_fallback";
+      generationWarning = error instanceof AIProviderError
+        ? error.code
+        : error instanceof Error && error.name === "AbortError"
+          ? "provider_timeout"
+          : "model_generation_unavailable";
       siteConfig = buildFallbackSite(mission.title, mission.goal);
     }
 
@@ -126,7 +132,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         checks: ["typed schema", "safe text escaping", "validated color tokens", "responsive layout"],
         notice: generationMode === "template_fallback" ? "Deterministische Vorlage: Inhalt vor Veröffentlichung vervollständigen und fachlich prüfen." : "KI-generierte Struktur: Inhalt vor Veröffentlichung prüfen.",
       },
-      generationWarning: generationMode === "template_fallback" ? "Die kostenlose KI-Erstellung war nicht verfügbar; CTRLON hat eine deterministische Startvorlage erzeugt." : null,
+      generationWarning,
     };
 
     const { data: saved, error: saveError } = await supabase.from("missions")
@@ -134,7 +140,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         status: "completed",
         result,
         completed_at: new Date().toISOString(),
-        input_context: { artifact_type: "website", generation_model: model, generation_mode: generationMode },
+        input_context: { artifact_type: "website", generation_model: model, generation_mode: generationMode, generation_warning: generationWarning },
       })
       .eq("id", mission.id).eq("user_id", user.id).eq("status", "draft")
       .select("id").maybeSingle();
