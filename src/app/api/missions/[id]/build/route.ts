@@ -81,6 +81,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         model,
         maxTokens: 6500,
         reasoningEffort: "low",
+        responseFormat: "json_object",
         messages: [
           {
             role: "system",
