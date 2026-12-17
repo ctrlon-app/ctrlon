@@ -117,7 +117,7 @@ export async function createOpenRouterCompletion(input: {
       ...(input.reasoningEffort ? { reasoning: { effort: input.reasoningEffort } } : {}),
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(35_000),
+    signal: AbortSignal.timeout(25_000),
   });
 
   const payload: unknown = await response.json().catch(() => null);
