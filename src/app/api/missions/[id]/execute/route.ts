@@ -7,6 +7,7 @@ import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel }
 import { ResearchProviderError, searchTavily } from "@/lib/research/tavily";
 
 export const maxDuration = 60;
+const MAX_REPORT_ATTEMPTS = 3;
 const LEASE_MS = 90_000;
 const reviewSchema = z.object({
   summary: z.string().trim().min(1).max(1200),
@@ -149,6 +150,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   const oldLease = mission.verification && typeof mission.verification === "object" ? mission.verification as Record<string, unknown> : {};
   if (oldLease.status === "report_ready" && mission.result) return NextResponse.json({ status: "completed", result: mission.result, progress: { completed: steps.length, total: steps.length } });
+  if (Number(oldLease.attempt_count ?? 0) >= MAX_REPORT_ATTEMPTS && oldLease.status === "report_pending") {
+    return NextResponse.json({ error: "Der Abschlussbericht wurde nach mehreren kontrollierten Versuchen nicht erstellt. Die Mission benötigt eine neue Strategie.", code: "report_retry_limit_reached", retryable: false }, { status: 422 });
+  }
   const leaseToken = randomUUID(), now = new Date(), staleBefore = new Date(now.getTime() - LEASE_MS).toISOString();
   const { data: claimedMission, error: missionClaimError } = await supabase.from("missions")
     .update({ verification: { ...oldLease, status: "report_generating", attempt_count: Number(oldLease.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString(), execution_lease: leaseToken, lease_started_at: now.toISOString() } })
