@@ -117,7 +117,7 @@ export async function createOpenRouterCompletion(input: {
       ...(input.reasoningEffort ? { reasoning: { effort: input.reasoningEffort } } : {}),
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(35000),
+    signal: AbortSignal.timeout(35_000),
   });
 
   const payload: unknown = await response.json().catch(() => null);
@@ -125,25 +125,51 @@ export async function createOpenRouterCompletion(input: {
     const providerMessage = payload && typeof payload === "object" && "error" in payload
       && payload.error && typeof payload.error === "object" && "message" in payload.error
       && typeof payload.error.message === "string"
-      ? payload.error.message
+      ? payload.error.message.slice(0, 500)
       : "Die Modellanfrage ist fehlgeschlagen.";
     const status = response.status === 401 ? 502 : response.status;
     throw new AIProviderError(providerMessage, status, response.status === 401 ? "provider_auth_failed" : "provider_request_failed");
   }
 
-  if (!payload || typeof payload !== "object" || !("choices" in payload) || !Array.isArray(payload.choices)) {
-    throw new AIProviderError("Das Modell hat keine verwertbare Antwort geliefert.", 502, "invalid_model_response");
+  if (!payload || typeof payload !== "object" || !("choices" in payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
+    throw new AIProviderError("OpenRouter lieferte keine Chat-Choice.", 502, "invalid_model_response");
   }
 
-  const firstChoice = payload.choices[0] as { message?: { content?: unknown } } | undefined;
-  const content = firstChoice?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new AIProviderError("Das Modell hat eine leere Antwort geliefert.", 502, "empty_model_response");
+  const root = payload as Record<string, unknown>;
+  const firstChoice = (root.choices as unknown[])[0] as Record<string, unknown>;
+  const message = firstChoice?.message && typeof firstChoice.message === "object"
+    ? firstChoice.message as Record<string, unknown>
+    : {};
+  const rawContent = message.content;
+  const content = typeof rawContent === "string"
+    ? rawContent
+    : Array.isArray(rawContent)
+      ? rawContent.flatMap((part) => {
+          if (!part || typeof part !== "object") return [];
+          const item = part as Record<string, unknown>;
+          return item.type === "text" && typeof item.text === "string" ? [item.text] : [];
+        }).join("\\n")
+      : "";
+
+  const finishReason = typeof firstChoice.finish_reason === "string" ? firstChoice.finish_reason : "unknown";
+  const refusal = typeof message.refusal === "string" ? message.refusal : undefined;
+  const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls.length : 0;
+  const reasoningPresent = typeof message.reasoning === "string" && message.reasoning.length > 0;
+  const responseId = typeof root.id === "string" ? root.id : undefined;
+
+  if (!content.trim()) {
+    const reason = refusal ? "model_refusal"
+      : toolCalls > 0 ? "tool_call_without_text"
+      : reasoningPresent ? "reasoning_without_text"
+      : finishReason === "length" ? "completion_truncated"
+      : "empty_model_response";
+    throw new AIProviderError(
+      "OpenRouter-Antwort ohne nutzbaren Text (finish_reason=" + finishReason + ", tool_calls=" + toolCalls + ", reasoning=" + reasoningPresent + ").",
+      502,
+      reason,
+    );
   }
 
-  const usage = "usage" in payload ? payload.usage : undefined;
-  return {
-    content,
-    usage: usage && typeof usage === "object" ? usage : null,
-  };
+  const usage = "usage" in root && root.usage && typeof root.usage === "object" ? root.usage : null;
+  return { content, usage, finishReason, responseId };
 }
