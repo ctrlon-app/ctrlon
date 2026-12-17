@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { AIProviderError, createOpenRouterCompletion, listOpenRouterModels } from "@/lib/ai/openrouter";
+import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
 
 const requestSchema = z.object({ stepId: z.string().uuid() });
 const LEASE_DURATION_MS = 90_000;
@@ -105,13 +105,7 @@ export async function POST(
   }
 
   try {
-    const models = await listOpenRouterModels();
-    const freeModel = models.find((item) => {
-      const prompt = Number(item.pricing?.prompt);
-      const completion = Number(item.pricing?.completion);
-      return Number.isFinite(prompt) && Number.isFinite(completion) && prompt === 0 && completion === 0;
-    });
-    if (!freeModel) return NextResponse.json({ error: "Kein eindeutig kostenloses Prüfmodell verfügbar.", code: "no_verified_free_model" }, { status: 503 });
+    const freeModel = await getVerifiedFreeChatModel();
 
     const reviewInput = {
       mission: { title: mission.title, goal: mission.goal },
@@ -128,6 +122,7 @@ export async function POST(
     const completion = await createOpenRouterCompletion({
       model: freeModel.id,
       maxTokens: 2200,
+      responseFormat: "json_object",
       messages: [
         {
           role: "system",

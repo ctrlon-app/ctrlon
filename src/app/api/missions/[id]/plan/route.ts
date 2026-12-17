@@ -63,6 +63,7 @@ export async function POST(
       model: freeModel.id,
       maxTokens: 2200,
       reasoningEffort: "low",
+      responseFormat: "json_object",
       messages: [
         {
           role: "system",

@@ -35,7 +35,7 @@ function getApiKey() {
   return key;
 }
 
-export async function listOpenRouterModels(query?: string): Promise<OpenRouterModel[]> {
+export async function listOpenRouterModels(query?: string, timeoutMs = 15000): Promise<OpenRouterModel[]> {
   const params = new URLSearchParams({
     output_modalities: "text",
     input_modalities: "text",
@@ -48,7 +48,7 @@ export async function listOpenRouterModels(query?: string): Promise<OpenRouterMo
   const response = await fetch(`${OPENROUTER_API_URL}/models?${params.toString()}`, {
     headers: { Accept: "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {
@@ -68,34 +68,46 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   const candidates = [
     "meta/muse-ember-1.1:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "openrouter/free",
   ];
 
-  for (const id of candidates) {
-    // Search one exact model at a time: the unfiltered catalogue is large and
-    // slicing its first 200 entries can silently hide a valid free model.
-    const models = await listOpenRouterModels(id);
-    const model = models.find((item) => item.id === id);
+  // Probe candidates concurrently. Sequential 15-second catalogue requests
+  // could consume 45 seconds before a mission even started its model call.
+  const lookups = await Promise.allSettled(
+    candidates.map((id) => listOpenRouterModels(id, 7000)),
+  );
+
+  for (let index = 0; index < candidates.length; index += 1) {
+    const lookup = lookups[index];
+    if (lookup.status !== "fulfilled") continue;
+    const model = lookup.value.find((item) => item.id === candidates[index]);
     if (!model) continue;
 
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
     const hasTextInput = model.architecture?.input_modalities?.includes("text") ?? false;
     const hasTextOutput = model.architecture?.output_modalities?.includes("text") ?? false;
-    const hasChatEndpoint = model.endpoints?.includes("/api/v1/chat/completions") ?? false;
-
+    // The catalogue request itself filters by endpoints=/api/v1/chat/completions.
+    // OpenRouter exposes per-provider `endpoints` on a separate endpoint, not
+    // on the standard model catalogue object, so checking model.endpoints here
+    // would reject every otherwise-valid free chat model.
     if (
       Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
-      && hasTextInput && hasTextOutput && hasChatEndpoint
+      && hasTextInput && hasTextOutput
+      && (model.supported_parameters?.includes("response_format") ?? false)
     ) return model;
   }
 
-  throw new AIProviderError(
-    "Kein geprüftes kostenloses Textmodell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.",
-    503,
-    "no_verified_free_chat_model",
-  );
+  // OpenRouter documents this router as a zero-priced route that selects
+  // only currently available free models and filters for request capabilities.
+  // Use it when named free catalogue entries are unavailable or have rotated.
+  return {
+    id: "openrouter/free",
+    name: "OpenRouter Free Models Router",
+    pricing: { prompt: "0", completion: "0" },
+    architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+    endpoints: ["/api/v1/chat/completions"],
+  };
 }
 
 export async function createOpenRouterCompletion(input: {
@@ -103,6 +115,7 @@ export async function createOpenRouterCompletion(input: {
   messages: ChatMessage[];
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high";
+  responseFormat?: "json_object";
 }) {
   const apiKey = getApiKey();
   const response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
@@ -119,6 +132,7 @@ export async function createOpenRouterCompletion(input: {
       max_tokens: input.maxTokens ?? 1200,
       stream: false,
       ...(input.reasoningEffort ? { reasoning: { effort: input.reasoningEffort } } : {}),
+      ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(25_000),
