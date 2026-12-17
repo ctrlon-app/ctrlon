@@ -10,7 +10,7 @@ type Mission = {
   autonomy_level: string;
   created_at: string;
   execution_job?: { status: string; available_at: string; attempt_count: number; last_error_code?: string | null; last_error_at?: string | null; retryable: boolean } | null;
-  result?: { title: string; executiveSummary: string; reportMarkdown: string; keyFindings: string[]; sourceUrls: string[]; limitations: string[]; generatedAt: string; sourceCount: number; verificationNotice: string } | null;
+  result?: { artifactType?: string; title?: string; executiveSummary?: string; reportMarkdown?: string; keyFindings?: string[]; sourceUrls?: string[]; limitations?: string[]; generatedAt?: string; sourceCount?: number; verificationNotice?: string; html?: string; model?: string; verification?: { schemaValid: boolean; scriptsExecuted: boolean } } | null;
   input_context?: { planning?: { success_criteria?: string[]; model?: string } };
   mission_steps?: Array<{
     id: string;
@@ -42,6 +42,7 @@ export default function MissionConsole() {
   const [autonomyLevel, setAutonomyLevel] = useState("supervised");
   const [busy, setBusy] = useState(false);
   const [planningId, setPlanningId] = useState<string | null>(null);
+  const [buildingId, setBuildingId] = useState<string | null>(null);
   const [researchStepId, setResearchStepId] = useState<string | null>(null);
   const [verifyingStepId, setVerifyingStepId] = useState<string | null>(null);
   const [executingId, setExecutingId] = useState<string | null>(null);
@@ -58,6 +59,35 @@ export default function MissionConsole() {
   async function load() {
     setMissions(await fetchMissions());
   }
+  async function buildWebsite(missionId: string) {
+    setBuildingId(missionId);
+    setError("");
+    setNotice("CTRLON erstellt die Website und prüft das Seitenmodell. Das Ergebnis wird anschließend im Projekt gespeichert.");
+    try {
+      const response = await fetch(`/api/missions/${missionId}/build`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Die Website konnte nicht erstellt werden.");
+      setNotice(`Website erstellt und gespeichert mit ${data.result?.model ?? "dem kostenlosen Modell"}.`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Die Website konnte nicht erstellt werden.");
+      await load();
+    } finally {
+      setBuildingId(null);
+    }
+  }
+
+  function downloadWebsite(result: NonNullable<Mission["result"]>) {
+    if (!result.html) return;
+    const blob = new Blob([result.html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = (result.title || "ctrlon-website").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".html";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function createPlan(missionId: string) {
     setPlanningId(missionId);
     setError("");
@@ -169,6 +199,7 @@ export default function MissionConsole() {
     setBusy(true);
     setError("");
     setNotice("");
+    let missionId: string | null = null;
     try {
       const response = await fetch("/api/missions", {
         method: "POST",
@@ -176,30 +207,37 @@ export default function MissionConsole() {
         body: JSON.stringify({ title, goal, autonomyLevel }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Mission konnte nicht erstellt werden.");
+      if (!response.ok) throw new Error(data.error ?? "Projekt konnte nicht angelegt werden.");
+      missionId = data.mission?.id;
       setTitle("");
       setGoal("");
-      setNotice(data.warning ?? "Mission angelegt. Erstelle jetzt den konkreten Arbeitsplan.");
+      if (!missionId) throw new Error("Projekt wurde angelegt, aber die Projekt-ID fehlt.");
+      setNotice("Projekt angelegt. CTRLON entwirft jetzt die Website …");
+      await load();
+      const buildResponse = await fetch(`/api/missions/${missionId}/build`, { method: "POST" });
+      const buildData = await buildResponse.json();
+      if (!buildResponse.ok) throw new Error(buildData.error ?? "Projekt wurde gespeichert, die Website-Erstellung ist fehlgeschlagen.");
+      setNotice("Website erstellt und als bearbeitbares Projekt gespeichert.");
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Mission konnte nicht erstellt werden.");
+      setError(caught instanceof Error ? caught.message : "Das Projekt konnte nicht erstellt werden.");
+      await load();
     } finally {
       setBusy(false);
     }
   }
-
   return (
     <div className="mission-console grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <form onSubmit={submit} className="ctrlon-panel h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">Neue Mission</p>
-        <h2 className="mt-2 text-xl font-semibold">Was soll CTRLON erreichen?</h2>
-        <label className="mt-6 block text-sm text-violet-100/80">Titel</label>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">CTRLON STUDIO</p>
+        <h2 className="mt-2 text-xl font-semibold">Was möchtest du erstellen?</h2>
+        <label className="mt-6 block text-sm text-violet-100/80">Projektname</label>
         <input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)}
-          placeholder="z. B. Wettbewerbsanalyse erstellen"
+          placeholder="z. B. Website für ein IT-Unternehmen"
           className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white outline-none focus:border-violet-400" />
         <label className="mt-4 block text-sm text-violet-100/80">Ziel und Kontext</label>
         <textarea required maxLength={12000} rows={6} value={goal} onChange={(event) => setGoal(event.target.value)}
-          placeholder="Beschreibe das gewünschte Ergebnis, relevante Rahmenbedingungen und vorhandene Informationen."
+          placeholder="Beschreibe deine Idee, Zielgruppe, gewünschte Funktionen und den Stil. CTRLON erstellt daraus direkt eine erste Website."
           className="mt-2 w-full resize-y rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white outline-none focus:border-violet-400" />
         <label className="mt-4 block text-sm text-violet-100/80">Autonomie</label>
         <select value={autonomyLevel} onChange={(event) => setAutonomyLevel(event.target.value)}
@@ -208,23 +246,23 @@ export default function MissionConsole() {
           <option value="supervised">Begleitet: Freigaben bei kritischen Aktionen</option>
           <option value="autonomous">Autonom: nur innerhalb freigegebener Grenzen</option>
         </select>
-        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">Die Einstellung dokumentiert die gewünschte Autonomie. Externe Aktionen und kostenpflichtige Nutzung sind in dieser Ausbaustufe noch nicht ausführbar.</p>
+        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">CTRLON erstellt eine Vorschau und eine herunterladbare HTML-Datei. Die Erstellung nutzt ausschließlich ein im Modellkatalog als kostenlos ausgewiesenes Modell.</p>
         {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
         {notice && <p role="status" className="mt-4 text-sm text-emerald-300">{notice}</p>}
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
-          {busy ? "Wird angelegt …" : "Mission anlegen"}
+          {busy ? "Website wird erstellt …" : "Website mit CTRLON erstellen"}
         </button>
       </form>
 
       <section>
         <div className="flex items-end justify-between">
-          <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">Mission Memory</p>
-            <h2 className="mt-2 text-xl font-semibold">Deine Missionen</h2></div>
+          <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">PROJEKTE</p>
+            <h2 className="mt-2 text-xl font-semibold">Deine Ergebnisse</h2></div>
           <span className="text-sm text-violet-100/50">{missions.length} gespeichert</span>
         </div>
         <div className="mt-7 space-y-6">
           {missions.length === 0 ? (
-            <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Mission angelegt. Starte links mit einem konkreten Ziel.</div>
+            <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch kein Projekt vorhanden. Beschreibe links dein Ziel und CTRLON erstellt das erste Ergebnis.</div>
           ) : missions.map((mission) => (
             <article key={mission.id} className="ctrlon-panel rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -273,6 +311,20 @@ export default function MissionConsole() {
                   </button> : null : null}
                 </div>)}
               </div> : null}
+              {mission.result?.artifactType === "website" && mission.result.html ? <div className="mt-5 overflow-hidden rounded-xl border border-violet-300/20 bg-white">
+                <div className="flex items-center justify-between bg-[#100b20] px-4 py-3 text-xs text-violet-100/70">
+                  <span>LIVE WEBSITE PREVIEW</span>
+                  <span>{mission.result.model}</span>
+                </div>
+                <iframe title={mission.result.title ?? mission.title} srcDoc={mission.result.html} sandbox="allow-scripts" className="h-[620px] w-full bg-white" />
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#100b20] p-4">
+                  <span className="text-xs text-violet-100/50">Seitenmodell geprüft · Skripte nicht ausgeführt</span>
+                  <button type="button" onClick={() => downloadWebsite(mission.result!)} className="rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400">HTML herunterladen</button>
+                </div>
+              </div> : null}
+              {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void buildWebsite(mission.id)} disabled={buildingId === mission.id} className="mt-4 w-full rounded-xl bg-violet-500 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
+                {buildingId === mission.id ? "Website wird gebaut …" : "Website erstellen"}
+              </button> : null}
               {mission.status === "draft" && !mission.mission_steps?.length ? <button type="button" onClick={() => void createPlan(mission.id)} disabled={planningId === mission.id} className="mt-4 rounded-xl bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
                 {planningId === mission.id ? "Plan wird erstellt …" : "Arbeitsplan erstellen"}
               </button> : null}
