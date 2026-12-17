@@ -222,7 +222,7 @@ export default function MissionConsole() {
             <h2 className="mt-2 text-xl font-semibold">Deine Missionen</h2></div>
           <span className="text-sm text-violet-100/50">{missions.length} gespeichert</span>
         </div>
-        <div className="mt-5 space-y-3">
+        <div className="mt-7 space-y-6">
           {missions.length === 0 ? (
             <div className="ctrlon-panel rounded-2xl border border-dashed border-violet-300/20 p-8 text-sm text-violet-100/50">Noch keine Mission angelegt. Starte links mit einem konkreten Ziel.</div>
           ) : missions.map((mission) => (
