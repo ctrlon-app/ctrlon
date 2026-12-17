@@ -18,7 +18,7 @@ type Mission = {
     title: string;
     description: string;
     status: string;
-    input?: { expected_output?: string };
+    input?: { kind?: "research" | "analysis" | "draft"; expected_output?: string };
     verification?: { method?: string; status?: string; summary?: string; findings?: Array<{ claim: string; assessment: string; evidence: string; sourceUrls: string[] }>; limitations?: string[]; independent_verification?: boolean };
     output?: { research?: {
       provider: string;
@@ -326,7 +326,7 @@ export default function MissionConsole() {
                     {step.verification.limitations?.length ? <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-amber-200/70">{step.verification.limitations.map((limitation, index) => <li key={index}>{limitation}</li>)}</ul> : null}
                     <p className="mt-3 text-[11px] text-amber-200/70">Keine unabhängige Faktenprüfung. Aussagen und Originalquellen müssen vor einer externen Verwendung weiterhin geprüft werden.</p>
                   </div> : null}
-                  {!mission.execution_job || (mission.execution_job.status !== "queued" && mission.execution_job.status !== "running") ? !step.output?.research && (step.status === "pending" || step.status === "ready" || step.status === "running") ? <button type="button" onClick={() => void runResearch(mission.id, step.id)} disabled={researchStepId === step.id} className="mt-3 rounded-lg border border-violet-300/20 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-violet-300/10 disabled:opacity-60">
+                  {!mission.execution_job || (mission.execution_job.status !== "queued" && mission.execution_job.status !== "running") ? (step.input?.kind ?? "research") === "research" && !step.output?.research && (step.status === "pending" || step.status === "ready" || step.status === "running") ? <button type="button" onClick={() => void runResearch(mission.id, step.id)} disabled={researchStepId === step.id} className="mt-3 rounded-lg border border-violet-300/20 px-3 py-2 text-xs font-medium text-violet-200 hover:bg-violet-300/10 disabled:opacity-60">
                     {researchStepId === step.id ? "Recherche läuft …" : step.status === "running" ? "Laufende Recherche prüfen / wiederaufnehmen" : "Recherche für Schritt starten"}
                   </button> : null : null}
                   {!mission.execution_job || (mission.execution_job.status !== "queued" && mission.execution_job.status !== "running") ? step.output?.research && step.verification?.status !== "model_reviewed" ? <button type="button" onClick={() => void verifyResearch(mission.id, step.id)} disabled={verifyingStepId === step.id} className="mt-3 rounded-lg border border-emerald-300/20 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-60">
