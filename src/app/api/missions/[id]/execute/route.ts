@@ -277,34 +277,60 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const uniqueSources = [...new Map(sourceMap.filter((source) => source.url).map((source) => [source.url, source])).values()];
     const result = report
       ? { ...report, model: modelId, generatedAt: new Date().toISOString(), sourceCount: uniqueUrls.length, verificationNotice: "Die Quellen wurden anhand gespeicherter Suchauszüge vorgeprüft. Dies ist keine unabhängige Faktenprüfung.", generationWarning }
-      : {
-          title: mission.title,
-          executiveSummary: "CTRLON hat die Recherche abgeschlossen und " + uniqueUrls.length + " Quellen gespeichert. Die automatische KI-Berichtssynthese war nicht verfügbar; deshalb werden die recherchierten Inhalte transparent und ohne KI-generierte Schlussfolgerungen ausgegeben.",
-          reportMarkdown: [
-            "# " + mission.title,
-            "",
-            "## Auftrag",
-            mission.goal,
-            "",
-            "## Rechercheergebnisse",
-            ...uniqueSources.flatMap((source, index) => [
-              "### [" + (index + 1) + "] " + source.title,
-              source.excerpt,
-              "Quelle: " + source.url,
+      : (() => {
+          const generatedSteps = steps.flatMap((item) => {
+            const itemOutput = item.output && typeof item.output === "object" ? item.output as Record<string, unknown> : {};
+            const execution = itemOutput.execution as { kind?: string; content?: string; keyPoints?: string[]; limitations?: string[] } | undefined;
+            return execution?.content ? [{ title: item.title, kind: execution.kind ?? "analysis", content: execution.content, keyPoints: execution.keyPoints ?? [], limitations: execution.limitations ?? [] }] : [];
+          });
+          const keyFindings = [
+            ...generatedSteps.flatMap((item) => item.keyPoints),
+            ...uniqueSources.slice(0, 5).map((source) => source.title),
+          ].filter(Boolean).slice(0, 12);
+          const limitations = [
+            "Automatische KI-Berichtssynthese nicht verfügbar (" + generationWarning + ").",
+            ...(generatedSteps.length ? ["Erzeugte Analyse- und Entwurfsergebnisse sind modellgeneriert und nicht unabhängig validiert."] : []),
+            ...(uniqueSources.length ? ["Suchauszüge sind nicht unabhängig faktengeprüft."] : []),
+            ...generatedSteps.flatMap((item) => item.limitations),
+          ].filter(Boolean).slice(0, 12);
+          return {
+            title: mission.title,
+            executiveSummary: "CTRLON hat " + generatedSteps.length + " Analyse- oder Entwurfsergebnisse und " + uniqueUrls.length + " Recherchequellen gespeichert. Die automatische KI-Berichtssynthese war nicht verfügbar; die vorhandenen Ergebnisse werden deshalb direkt und transparent ausgegeben.",
+            reportMarkdown: [
+              "# " + mission.title,
               "",
-            ]),
-            "## Prüfung und Einschränkungen",
-            "Die automatische modellgestützte Bewertung und Synthese war nicht verfügbar (" + generationWarning + "). Keine Aussage wird als unabhängig verifiziert dargestellt.",
-          ].join("\\n"),
-          keyFindings: uniqueSources.slice(0, 5).map((source) => source.title),
-          sourceUrls: uniqueUrls,
-          limitations: ["Automatische KI-Berichtssynthese nicht verfügbar (" + generationWarning + ").", "Suchauszüge sind nicht unabhängig faktengeprüft."],
-          model: null,
-          generatedAt: new Date().toISOString(),
-          sourceCount: uniqueUrls.length,
-          verificationNotice: "Automatisch aus gespeicherten Rechercheergebnissen zusammengestellt; keine unabhängige Faktenprüfung.",
-          generationWarning,
-        };
+              "## Auftrag",
+              mission.goal,
+              "",
+              "## Erzeugte Analysen und Entwürfe",
+              ...(generatedSteps.length ? generatedSteps.flatMap((item) => [
+                "### " + item.title + " (" + item.kind + ")",
+                item.content ?? "",
+                ...(item.keyPoints.length ? ["", "Kernpunkte:", ...item.keyPoints.map((point) => "- " + point)] : []),
+                ...(item.limitations.length ? ["", "Einschränkungen:", ...item.limitations.map((limitation) => "- " + limitation)] : []),
+                "",
+              ]) : ["Es wurden keine Analyse- oder Entwurfsergebnisse gespeichert.", ""]),
+              "## Rechercheergebnisse",
+              ...(uniqueSources.length ? uniqueSources.flatMap((source, index) => [
+                "### [" + (index + 1) + "] " + source.title,
+                source.excerpt,
+                "Quelle: " + source.url,
+                "",
+              ]) : ["Für diese Mission wurden keine Recherchequellen benötigt oder gespeichert.", ""]),
+              "## Prüfung und Einschränkungen",
+              ...limitations.map((limitation) => "- " + limitation),
+              "Keine Aussage wird als unabhängig verifiziert dargestellt.",
+            ].join("\n"),
+            keyFindings: keyFindings.length >= 2 ? keyFindings : [...keyFindings, "Die Ergebnisse wurden ohne unabhängige Validierung gespeichert."],
+            sourceUrls: uniqueUrls,
+            limitations,
+            model: null,
+            generatedAt: new Date().toISOString(),
+            sourceCount: uniqueUrls.length,
+            verificationNotice: "Automatisch aus gespeicherten Arbeits- und Rechercheergebnissen zusammengestellt; keine unabhängige Faktenprüfung.",
+            generationWarning,
+          };
+        })();
     const { data: saved, error: saveError } = await supabase.from("missions").update({ status: "completed", result, completed_at: new Date().toISOString(), verification: { status: "report_ready", model: modelId, generated_at: result.generatedAt, generation_warning: generationWarning } }).eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
     if (saveError || !saved) throw new Error("Der Abschlussbericht konnte nicht dauerhaft gespeichert werden.");
     await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "mission.completed", payload: { model: modelId, source_count: uniqueUrls.length, step_count: steps.length, generation_warning: generationWarning } });
