@@ -31,9 +31,10 @@ function renderBlock(block: SiteBlock): string {
     case "faq":
       return `<section class="section faq"><div class="section-heading"><span class="eyebrow">GUT ZU WISSEN</span><h2>${escapeHtml(block.props.title)}</h2></div><div>${block.props.items.map((entry) => `<details><summary>${escapeHtml(entry.question)}</summary><p>${escapeHtml(entry.answer)}</p></details>`).join("")}</div></section>`;
     case "cta":
-      return `<section class="cta" id="kontakt"><div><h2>${escapeHtml(block.props.headline)}</h2>${block.props.subheadline ? `<p>${escapeHtml(block.props.subheadline)}</p>` : ""}</div><a class="button button-light" href="mailto:hello@example.com">${escapeHtml(block.props.buttonText)}</a></section>`;
+      const contactHref = block.props.email ? safeHref(`mailto:${block.props.email}`) : "#footer";
+      return `<section class="cta" id="kontakt"><div><h2>${escapeHtml(block.props.headline)}</h2>${block.props.subheadline ? `<p>${escapeHtml(block.props.subheadline)}</p>` : ""}</div><a class="button button-light" href="${contactHref}">${escapeHtml(block.props.buttonText)}</a></section>`;
     case "footer":
-      return `<footer class="footer"><div><strong>${escapeHtml(block.props.brand)}</strong><p>${escapeHtml(block.props.text)}</p></div><nav>${block.props.links.map((link) => `<a href="${safeHref(link.href)}">${escapeHtml(link.label)}</a>`).join("")}</nav><span class="copyright">© ${new Date().getFullYear()} ${escapeHtml(block.props.brand)}</span></footer>`;
+      return `<footer class="footer" id="footer"><div><strong>${escapeHtml(block.props.brand)}</strong><p>${escapeHtml(block.props.text)}</p></div><nav>${block.props.links.map((link) => `<a href="${safeHref(link.href)}">${escapeHtml(link.label)}</a>`).join("")}</nav><span class="copyright">© ${new Date().getFullYear()} ${escapeHtml(block.props.brand)}</span></footer>`;
     default:
       return "";
   }
