@@ -253,8 +253,8 @@ export default function MissionConsole() {
         <label className="mt-4 block text-sm text-violet-100/80">Was soll CTRLON liefern?</label>
         <select value={outputType} onChange={(event) => setOutputType(event.target.value as "website" | "mission")}
           className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white">
-          <option value="website">Fertige Website mit Vorschau</option>
-          <option value="mission">Aufgabe planen und ausführen</option>
+          <option value="mission">Aufgabe recherchieren, analysieren und ausführen</option>
+          <option value="website">Website mit Vorschau erstellen</option>
         </select>
         <label className="mt-4 block text-sm text-violet-100/80">Autonomie</label>
         <select value={autonomyLevel} onChange={(event) => setAutonomyLevel(event.target.value)}
