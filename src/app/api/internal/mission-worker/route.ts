@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     response = await fetch(executeUrl, {
       method: "POST",
       headers: {
-        authorization: request.headers.get("authorization") ?? "",
+        "x-ctrlon-worker-secret": request.headers.get("x-ctrlon-worker-secret") ?? "",
         "content-type": "application/json",
       },
       body: JSON.stringify({ jobId: job.id, leaseToken: job.lease_token }),
