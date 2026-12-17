@@ -40,6 +40,7 @@ export default function MissionConsole() {
   const [title, setTitle] = useState("");
   const [goal, setGoal] = useState("");
   const [autonomyLevel, setAutonomyLevel] = useState("supervised");
+  const [outputType, setOutputType] = useState<"website" | "mission">("website");
   const [busy, setBusy] = useState(false);
   const [planningId, setPlanningId] = useState<string | null>(null);
   const [buildingId, setBuildingId] = useState<string | null>(null);
@@ -226,7 +227,12 @@ export default function MissionConsole() {
       setGoal("");
       setNotice("Projekt angelegt. CTRLON Studio erstellt jetzt die Website …");
       await load();
-      await buildWebsite(missionId);
+      if (outputType === "website") {
+        await buildWebsite(missionId);
+      } else {
+        await createPlan(missionId);
+        await executeMission(missionId);
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Das Projekt konnte nicht erstellt werden.");
       await load();
@@ -248,6 +254,12 @@ export default function MissionConsole() {
         <textarea required maxLength={12000} rows={6} value={goal} onChange={(event) => setGoal(event.target.value)}
           placeholder="Beschreibe deine Idee, Zielgruppe, gewünschte Funktionen und den Stil. CTRLON erstellt daraus direkt eine erste Website."
           className="mt-2 w-full resize-y rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white outline-none focus:border-violet-400" />
+        <label className="mt-4 block text-sm text-violet-100/80">Was soll CTRLON liefern?</label>
+        <select value={outputType} onChange={(event) => setOutputType(event.target.value as "website" | "mission")}
+          className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white">
+          <option value="website">Fertige Website mit Vorschau</option>
+          <option value="mission">Aufgabe planen und ausführen</option>
+        </select>
         <label className="mt-4 block text-sm text-violet-100/80">Autonomie</label>
         <select value={autonomyLevel} onChange={(event) => setAutonomyLevel(event.target.value)}
           className="mt-2 w-full rounded-xl border border-violet-300/20 bg-[#090619] px-4 py-3 text-white">
@@ -255,11 +267,11 @@ export default function MissionConsole() {
           <option value="supervised">Begleitet: Freigaben bei kritischen Aktionen</option>
           <option value="autonomous">Autonom: nur innerhalb freigegebener Grenzen</option>
         </select>
-        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">CTRLON erstellt eine Vorschau und eine herunterladbare HTML-Datei. Die Erstellung nutzt ausschließlich ein im Modellkatalog als kostenlos ausgewiesenes Modell.</p>
+        <p className="mt-2 text-xs leading-relaxed text-violet-100/45">{outputType === "website" ? "CTRLON erstellt eine Vorschau und eine herunterladbare HTML-Datei. Die Erstellung nutzt ausschließlich ein als kostenlos ausgewiesenes Modell." : "CTRLON plant die Aufgabe und reiht sie zur serverseitigen Ausführung ein. Kostenpflichtige Modelle werden nicht automatisch verwendet."}</p>
         {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
         {notice && <p role="status" className="mt-4 text-sm text-emerald-300">{notice}</p>}
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-violet-500 px-4 py-3 font-semibold text-white hover:bg-violet-400 disabled:opacity-60">
-          {busy ? "Website wird erstellt …" : "Website mit CTRLON erstellen"}
+          {busy ? (outputType === "website" ? "Website wird erstellt …" : "Mission wird vorbereitet …") : (outputType === "website" ? "Website mit CTRLON erstellen" : "Mission mit CTRLON starten")}
         </button>
       </form>
 
