@@ -65,6 +65,10 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
 
       if (result.status === "idle") return { status: "idle", processed };
       processed += 1;
+      if (result.outcome === "requeued" && index + 1 < maxStages) {
+        await step.sleep("wait for retry backoff " + (index + 1), "20 seconds");
+      }
+      if (result.outcome === "failed") return { status: "job_failed", processed };
     }
 
     return { status: "batch_limit_reached", processed };
