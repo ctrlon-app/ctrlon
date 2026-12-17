@@ -7,7 +7,7 @@ function escapeHtml(value: string): string {
 }
 
 function safeHref(value: string): string {
-  if (value.startsWith("/") || value.startsWith("#")) return escapeHtml(value);
+  if ((value.startsWith("/") && !value.startsWith("//")) || value.startsWith("#")) return escapeHtml(value);
   try {
     const url = new URL(value);
     return url.protocol === "https:" || url.protocol === "mailto:" ? escapeHtml(value) : "#";
@@ -34,6 +34,8 @@ function renderBlock(block: SiteBlock): string {
       return `<section class="cta" id="kontakt"><div><h2>${escapeHtml(block.props.headline)}</h2>${block.props.subheadline ? `<p>${escapeHtml(block.props.subheadline)}</p>` : ""}</div><a class="button button-light" href="mailto:hello@example.com">${escapeHtml(block.props.buttonText)}</a></section>`;
     case "footer":
       return `<footer class="footer"><div><strong>${escapeHtml(block.props.brand)}</strong><p>${escapeHtml(block.props.text)}</p></div><nav>${block.props.links.map((link) => `<a href="${safeHref(link.href)}">${escapeHtml(link.label)}</a>`).join("")}</nav><span class="copyright">© ${new Date().getFullYear()} ${escapeHtml(block.props.brand)}</span></footer>`;
+    default:
+      return "";
   }
 }
 

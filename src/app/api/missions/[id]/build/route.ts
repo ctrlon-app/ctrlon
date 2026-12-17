@@ -7,7 +7,7 @@ import { renderSiteHtml } from "@/lib/sites/render-html";
 export const maxDuration = 60;
 
 function parseJson(content: string): unknown {
-  const clean = content.trim().replace(/^`{3}(?:json)?s*/i, "").replace(/s*`{3}$/i, "");
+  const clean = content.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
   const first = clean.indexOf("{");
   const last = clean.lastIndexOf("}");
   if (first < 0 || last <= first) throw new Error("Die KI hat kein gültiges Website-Modell geliefert.");
@@ -47,7 +47,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
             "Antworte ausschließlich mit JSON. Keine Markdown-Codeblöcke, keine Einleitung.",
             "Das JSON muss exakt dem Schema entsprechen:",
             '{"name":"string","theme":{"background":"#RRGGBB","surface":"#RRGGBB","text":"#RRGGBB","muted":"#RRGGBB","accent":"#RRGGBB","font":"Inter|DM Sans|Manrope|Space Grotesk|Plus Jakarta Sans|Sora"},"blocks":[...]}',
-            "Erzeuge exakt 7 Blöcke in dieser Reihenfolge: navbar, hero, features, stats, testimonials, faq, cta, footer (acht Blöcke sind erlaubt).",
+            "Erzeuge exakt 8 Blöcke in dieser Reihenfolge: navbar, hero, features, stats, testimonials, faq, cta, footer.",
             "navbar.props: brand, links [{label,href}], cta. hero.props: eyebrow optional, headline, subheadline, primaryCta, secondaryCta optional.",
             "features.props: title, subtitle optional, items [{title,description,icon?}] (3-6 Items). stats.props: items [{value,label}] (2-4 Items).",
             "testimonials.props: title, items [{quote,name,role?}] (1-3 Items). faq.props: title, items [{question,answer}] (3-6 Items).",

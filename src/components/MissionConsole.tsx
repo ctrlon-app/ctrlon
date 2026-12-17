@@ -316,7 +316,7 @@ export default function MissionConsole() {
                   <span>LIVE WEBSITE PREVIEW</span>
                   <span>{mission.result.model}</span>
                 </div>
-                <iframe title={mission.result.title ?? mission.title} srcDoc={mission.result.html} sandbox="allow-scripts" className="h-[620px] w-full bg-white" />
+                <iframe title={mission.result.title ?? mission.title} srcDoc={mission.result.html} sandbox="" className="h-[620px] w-full bg-white" />
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-[#100b20] p-4">
                   <span className="text-xs text-violet-100/50">Seitenmodell geprüft · Skripte nicht ausgeführt</span>
                   <button type="button" onClick={() => downloadWebsite(mission.result!)} className="rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400">HTML herunterladen</button>
@@ -336,18 +336,18 @@ export default function MissionConsole() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-200">Abschlussbericht</p>
                 <h4 className="mt-2 text-lg font-semibold text-white">{mission.result.title}</h4>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-violet-100/75">{mission.result.executiveSummary}</p>
-                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-violet-100/70">{mission.result.keyFindings.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-violet-100/70">{(mission.result.keyFindings ?? []).map((item, index) => <li key={index}>{item}</li>)}</ul>
                 <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-violet-100/45">
                   <span>{mission.result.sourceCount} Quellen</span>
-                  <span>{new Date(mission.result.generatedAt).toLocaleString("de-DE")}</span>
+                  <span>{mission.result.generatedAt ? new Date(mission.result.generatedAt).toLocaleString("de-DE") : "Ergebnis gespeichert"}</span>
                 </div>
                 <details className="mt-4">
                   <summary className="cursor-pointer text-sm font-medium text-violet-200">Vollständigen Bericht anzeigen</summary>
                   <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-violet-100/75">{mission.result.reportMarkdown}</pre>
                 </details>
-                {mission.result.sourceUrls.length ? <div className="mt-4 border-t border-violet-300/10 pt-3">
+                {(mission.result.sourceUrls ?? []).length ? <div className="mt-4 border-t border-violet-300/10 pt-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Verwendete Quellen</p>
-                  <ol className="mt-2 list-decimal space-y-1 pl-5">{mission.result.sourceUrls.map((url) => <li key={url} className="break-all text-xs"><a href={url} target="_blank" rel="noreferrer" className="text-violet-300 underline">{url}</a></li>)}</ol>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5">{(mission.result.sourceUrls ?? []).map((url) => <li key={url} className="break-all text-xs"><a href={url} target="_blank" rel="noreferrer" className="text-violet-300 underline">{url}</a></li>)}</ol>
                 </div> : null}
                 <p className="mt-3 text-[11px] text-amber-200/70">{mission.result.verificationNotice}</p>
               </div> : null}

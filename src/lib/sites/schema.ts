@@ -31,4 +31,5 @@ export const siteConfigSchema = z.object({
   }),
   blocks: z.array(siteBlockSchema).min(6).max(8),
 });
+export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteConfig = z.infer<typeof siteConfigSchema>;
