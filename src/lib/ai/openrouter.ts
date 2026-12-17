@@ -35,9 +35,18 @@ function getApiKey() {
   return key;
 }
 
-export async function listOpenRouterModels(): Promise<OpenRouterModel[]> {
-  const response = await fetch(`${OPENROUTER_API_URL}/models`, {
-    headers: { "Accept": "application/json" },
+export async function listOpenRouterModels(query?: string): Promise<OpenRouterModel[]> {
+  const params = new URLSearchParams({
+    output_modalities: "text",
+    input_modalities: "text",
+    endpoints: "/api/v1/chat/completions",
+    limit: "100",
+    sort: "newest",
+  });
+  if (query) params.set("q", query);
+
+  const response = await fetch(`${OPENROUTER_API_URL}/models?${params.toString()}`, {
+    headers: { Accept: "application/json" },
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
@@ -51,42 +60,37 @@ export async function listOpenRouterModels(): Promise<OpenRouterModel[]> {
     throw new AIProviderError("OpenRouter hat eine unerwartete Modellliste geliefert.", 502, "invalid_model_catalog");
   }
 
-  const models = (payload.data as OpenRouterModel[])
+  return (payload.data as OpenRouterModel[])
     .filter((model) => typeof model.id === "string" && typeof model.name === "string");
-  const isKnownFree = (model: OpenRouterModel) => {
-    const prompt = Number(model.pricing?.prompt);
-    const completion = Number(model.pricing?.completion);
-    return Number.isFinite(prompt) && Number.isFinite(completion) && prompt === 0 && completion === 0;
-  };
-
-  return models
-    .sort((a, b) => Number(isKnownFree(b)) - Number(isKnownFree(a)) || a.name.localeCompare(b.name))
-    .slice(0, 200);
 }
 
-
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
-  // Free model IDs can change or disappear. Prefer known chat routes, but
-  // verify zero pricing and text input/output against the live catalogue.
-  const models = await listOpenRouterModels();
   const candidates = [
     "meta/muse-ember-1.1:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
     "openrouter/free",
   ];
+
   for (const id of candidates) {
+    // Search one exact model at a time: the unfiltered catalogue is large and
+    // slicing its first 200 entries can silently hide a valid free model.
+    const models = await listOpenRouterModels(id);
     const model = models.find((item) => item.id === id);
     if (!model) continue;
+
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
+    const hasTextInput = model.architecture?.input_modalities?.includes("text") ?? false;
+    const hasTextOutput = model.architecture?.output_modalities?.includes("text") ?? false;
+    const hasChatEndpoint = model.endpoints?.includes("/api/v1/chat/completions") ?? false;
+
     if (
       Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
-      && model.architecture?.input_modalities?.includes("text")
-      && model.architecture?.output_modalities?.includes("text")
-      && (model.endpoints?.includes("chat/completions") ?? true)
+      && hasTextInput && hasTextOutput && hasChatEndpoint
     ) return model;
   }
+
   throw new AIProviderError(
     "Kein geprüftes kostenloses Textmodell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.",
     503,
