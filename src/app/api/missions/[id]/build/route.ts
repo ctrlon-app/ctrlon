@@ -14,6 +14,41 @@ function parseJson(content: string): unknown {
   return JSON.parse(clean.slice(first, last + 1));
 }
 
+function buildFallbackSite(projectName: string, goal: string) {
+  const name = projectName.trim().slice(0, 80) || "Dein neues Projekt";
+  const brief = goal.trim().replace(/\\s+/g, " ").slice(0, 360) || "Eine klare digitale Lösung für die täglichen Aufgaben.";
+  const theme = {
+    background: "#0B1020",
+    surface: "#141C30",
+    text: "#F4F7FF",
+    muted: "#A7B2C9",
+    accent: "#8B7CFF",
+    font: "DM Sans" as const,
+  };
+  return siteConfigSchema.parse({
+    name,
+    theme,
+    blocks: [
+      { type: "navbar", props: { brand: name, links: [{ label: "Leistungen", href: "#leistungen" }, { label: "Über uns", href: "#ueber-uns" }, { label: "Kontakt", href: "#kontakt" }], cta: "Gespräch vereinbaren" } },
+      { type: "hero", props: { eyebrow: "Eine klare Idee. Ein starker Auftritt.", headline: name + " – weniger Komplexität, mehr Wirkung.", subheadline: brief, primaryCta: "Projekt besprechen", secondaryCta: "Leistungen entdecken" } },
+      { type: "features", props: { title: "Was wir möglich machen", subtitle: "Ein fokussierter Überblick über den Nutzen und die nächsten Schritte.", items: [
+        { title: "Klarer Fokus", description: "Wir richten den Auftritt konsequent am eigentlichen Ziel und an den Menschen aus, die ihn nutzen." },
+        { title: "Durchdachte Umsetzung", description: "Inhalte, Struktur und Gestaltung greifen ineinander und führen Besucher verständlich zum nächsten Schritt." },
+        { title: "Bereit zum Wachsen", description: "Die Grundlage bleibt flexibel und kann mit neuen Angeboten, Inhalten und Anforderungen erweitert werden." },
+      ] } },
+      { type: "stats", props: { items: [{ value: "01", label: "Ein klares Ziel" }, { value: "02", label: "Ein nachvollziehbarer Weg" }, { value: "03", label: "Ein messbares Ergebnis" }] } },
+      { type: "testimonials", props: { title: "Was einen guten Auftritt ausmacht", items: [{ quote: "Ein überzeugender digitaler Auftritt erklärt auf den ersten Blick, wem er hilft und welchen nächsten Schritt Besucher gehen können.", name: "Leitgedanke", role: "Gestaltungsprinzip" }] } },
+      { type: "faq", props: { title: "Häufige Fragen", items: [
+        { question: "Was ist der erste Schritt?", answer: "Wir klären Zielgruppe, Angebot und das gewünschte Ergebnis. Daraus entsteht eine konkrete Seitenstruktur." },
+        { question: "Kann die Website später erweitert werden?", answer: "Ja. Die Struktur ist modular aufgebaut und lässt sich um weitere Inhalte und Seiten ergänzen." },
+        { question: "Ist die Seite bereits veröffentlicht?", answer: "Dies ist eine gespeicherte Vorschau. Domain, Inhalte und Veröffentlichung werden anschließend abgestimmt." },
+      ] } },
+      { type: "cta", props: { headline: "Lass uns aus der Idee einen konkreten Auftritt machen.", subheadline: "Der nächste Schritt beginnt mit einem kurzen Gespräch über dein Vorhaben.", buttonText: "Kontakt aufnehmen" } },
+      { type: "footer", props: { brand: name, text: "Eine erste Website-Vorschau von CTRLON. Inhalte und Kontaktdaten vor Veröffentlichung ergänzen.", links: [{ label: "Leistungen", href: "#leistungen" }, { label: "Kontakt", href: "#kontakt" }] } },
+    ],
+  });
+}
+
 export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -33,59 +68,63 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   }
 
   try {
-    const model = await getVerifiedFreeChatModel();
-    const completion = await createOpenRouterCompletion({
-      model: model.id,
-      maxTokens: 6500,
-      reasoningEffort: "low",
-      messages: [
-        {
-          role: "system",
-          content: [
-            "Du bist CTRLON Studio, ein erfahrener Digitaldesigner und Web-Konzeptioner.",
-            "Erzeuge eine hochwertige, eigenständige Website als JSON-Dokument. Liefere konkreten, glaubwürdigen deutschen Inhalt passend zur Beschreibung.",
-            "Antworte ausschließlich mit JSON. Keine Markdown-Codeblöcke, keine Einleitung.",
-            "Das JSON muss exakt dem Schema entsprechen:",
-            '{"name":"string","theme":{"background":"#RRGGBB","surface":"#RRGGBB","text":"#RRGGBB","muted":"#RRGGBB","accent":"#RRGGBB","font":"Inter|DM Sans|Manrope|Space Grotesk|Plus Jakarta Sans|Sora"},"blocks":[...]}',
-            "Erzeuge exakt 8 Blöcke in dieser Reihenfolge: navbar, hero, features, stats, testimonials, faq, cta, footer.",
-            "navbar.props: brand, links [{label,href}], cta. hero.props: eyebrow optional, headline, subheadline, primaryCta, secondaryCta optional.",
-            "features.props: title, subtitle optional, items [{title,description,icon?}] (3-6 Items). stats.props: items [{value,label}] (2-4 Items).",
-            "testimonials.props: title, items [{quote,name,role?}] (1-3 Items). faq.props: title, items [{question,answer}] (3-6 Items).",
-            "cta.props: headline, subheadline optional, buttonText. footer.props: brand,text,links [{label,href}].",
-            "Verwende keine erfundenen Kundenlogos, konkreten Auszeichnungen, überprüfbaren Marktanteile oder falschen Kundenbewertungen. Testimonials müssen als illustrative Beispieltexte formuliert sein, wenn keine echten Stimmen vorliegen.",
-            "Vermeide Platzhaltertexte. Nutze eine klare visuelle Idee, präzise Headlines und ausreichend Weißraum. Wähle eine passende Palette und Schrift.",
-            "Externe Links nur als https:// oder interne Anker wie #kontakt. Keine Skripte oder HTML-Tags im JSON.",
-          ].join("\n"),
-        },
-        {
-          role: "user",
-          content: JSON.stringify({ projectName: mission.title, goal: mission.goal, output: "A polished, mobile-responsive website ready for preview and standalone HTML export." }),
-        },
-      ],
-    });
+    let model: string | null = null;
+    let generationMode: "model" | "template_fallback" = "model";
+    let siteConfig;
 
-    const parsed = siteConfigSchema.safeParse(parseJson(completion.content));
-    if (!parsed.success) {
-      return NextResponse.json({
-        error: "Die Website-Struktur war unvollständig. Bitte ändere die Beschreibung oder starte einen neuen Entwurf.",
-        code: "invalid_site_config",
-        details: parsed.error.issues.slice(0, 5).map((issue) => ({ path: issue.path.join("."), message: issue.message })),
-      }, { status: 502 });
+    try {
+      const selectedModel = await getVerifiedFreeChatModel();
+      model = selectedModel.id;
+      const completion = await createOpenRouterCompletion({
+        model,
+        maxTokens: 6500,
+        reasoningEffort: "low",
+        messages: [
+          {
+            role: "system",
+            content: [
+              "Du bist CTRLON Studio, ein erfahrener Digitaldesigner und Web-Konzeptioner.",
+              "Erzeuge eine hochwertige, eigenständige Website als JSON-Dokument. Liefere konkreten, glaubwürdigen deutschen Inhalt passend zur Beschreibung.",
+              "Antworte ausschließlich mit JSON. Keine Markdown-Codeblöcke, keine Einleitung.",
+              "Das JSON muss exakt dem Schema entsprechen:",
+              '{"name":"string","theme":{"background":"#RRGGBB","surface":"#RRGGBB","text":"#RRGGBB","muted":"#RRGGBB","accent":"#RRGGBB","font":"Inter|DM Sans|Manrope|Space Grotesk|Plus Jakarta Sans|Sora"},"blocks":[...]}',
+              "Erzeuge exakt 8 Blöcke in dieser Reihenfolge: navbar, hero, features, stats, testimonials, faq, cta, footer.",
+              "navbar.props: brand, links [{label,href}], cta. hero.props: eyebrow optional, headline, subheadline, primaryCta, secondaryCta optional.",
+              "features.props: title, subtitle optional, items [{title,description,icon?}] (3-6 Items). stats.props: items [{value,label}] (2-4 Items).",
+              "testimonials.props: title, items [{quote,name,role?}] (1-3 Items). faq.props: title, items [{question,answer}] (3-6 Items).",
+              "cta.props: headline, subheadline optional, buttonText. footer.props: brand,text,links [{label,href}].",
+              "Verwende keine erfundenen Kundenlogos, konkreten Auszeichnungen, überprüfbaren Marktanteile oder falschen Kundenbewertungen. Testimonials müssen als illustrative Beispieltexte formuliert sein, wenn keine echten Stimmen vorliegen.",
+              "Vermeide Platzhaltertexte. Nutze eine klare visuelle Idee, präzise Headlines und ausreichend Weißraum. Wähle eine passende Palette und Schrift.",
+              "Externe Links nur als https:// oder interne Anker wie #kontakt. Keine Skripte oder HTML-Tags im JSON.",
+            ].join("\\n"),
+          },
+          { role: "user", content: JSON.stringify({ projectName: mission.title, goal: mission.goal, output: "A polished, mobile-responsive website ready for preview and standalone HTML export." }) },
+        ],
+      });
+      const parsed = siteConfigSchema.safeParse(parseJson(completion.content));
+      if (!parsed.success) throw new AIProviderError("Die KI lieferte keine gültige Website-Struktur.", 502, "invalid_site_config");
+      siteConfig = parsed.data;
+    } catch (error) {
+      if (!(error instanceof AIProviderError) || !["no_verified_free_chat_model", "model_catalog_unavailable", "provider_request_failed", "empty_model_response", "invalid_model_response"].includes(error.code)) throw error;
+      generationMode = "template_fallback";
+      siteConfig = buildFallbackSite(mission.title, mission.goal);
     }
 
-    const html = renderSiteHtml(parsed.data);
+    const html = renderSiteHtml(siteConfig);
     const result = {
       artifactType: "website",
-      title: parsed.data.name,
-      siteConfig: parsed.data,
+      title: siteConfig.name,
+      siteConfig,
       html,
       generatedAt: new Date().toISOString(),
-      model: model.id,
+      model,
+      generationMode,
       verification: {
         schemaValid: true,
         renderer: "ctrlon-static-renderer-v1",
         scriptsExecuted: false,
         checks: ["typed schema", "safe text escaping", "validated color tokens", "responsive layout"],
+        notice: generationMode === "template_fallback" ? "Deterministische Vorlage: Inhalt vor Veröffentlichung vervollständigen und fachlich prüfen." : "KI-generierte Struktur: Inhalt vor Veröffentlichung prüfen.",
       },
     };
 
@@ -94,7 +133,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         status: "completed",
         result,
         completed_at: new Date().toISOString(),
-        input_context: { artifact_type: "website", generation_model: model.id },
+        input_context: { artifact_type: "website", generation_model: model, generation_mode: generationMode },
       })
       .eq("id", mission.id).eq("user_id", user.id).eq("status", "draft")
       .select("id").maybeSingle();
@@ -105,10 +144,11 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       mission_id: mission.id,
       user_id: user.id,
       event_type: "mission.website_created",
-      payload: { model: model.id, block_count: parsed.data.blocks.length, html_bytes: new TextEncoder().encode(html).length },
+      payload: { model, generation_mode: generationMode, block_count: siteConfig.blocks.length, html_bytes: new TextEncoder().encode(html).length },
     });
 
     return NextResponse.json({ status: "completed", result });
+  }
   } catch (caught) {
     if (caught instanceof AIProviderError) return NextResponse.json({ error: caught.message, code: caught.code }, { status: caught.status });
     return NextResponse.json({
