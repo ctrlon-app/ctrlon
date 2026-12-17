@@ -12,7 +12,6 @@ type WorkerResult =
   | { status: "processed"; jobId: string; missionId: string; outcome: "completed" | "requeued" | "failed"; retryAfterSeconds?: number };
 
 const MAX_STAGES_PER_RUN = 25;
-const MAX_RETRY_WAIT_SECONDS = 900;
 const STEP_TIMEOUT = "70 seconds";
 const MAX_RETRY_WAIT_SECONDS = 900;
 
