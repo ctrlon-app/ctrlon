@@ -148,7 +148,6 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     });
 
     return NextResponse.json({ status: "completed", result });
-  }
   } catch (caught) {
     if (caught instanceof AIProviderError) return NextResponse.json({ error: caught.message, code: caught.code }, { status: caught.status });
     return NextResponse.json({
