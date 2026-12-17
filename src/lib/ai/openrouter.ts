@@ -66,22 +66,32 @@ export async function listOpenRouterModels(): Promise<OpenRouterModel[]> {
 
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
+  // Free model IDs can change or disappear. Prefer known chat routes, but
+  // verify zero pricing and text input/output against the live catalogue.
   const models = await listOpenRouterModels();
-  const candidates = ["meta/muse-ember-1.1:free", "openrouter/free"];
-  const model = candidates.map((id) => models.find((item) => item.id === id)).find((item) => {
-    if (!item) return false;
-    const prompt = Number(item.pricing?.prompt);
-    const completion = Number(item.pricing?.completion);
-    return Number.isFinite(prompt) && Number.isFinite(completion)
+  const candidates = [
+    "meta/muse-ember-1.1:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter/free",
+  ];
+  for (const id of candidates) {
+    const model = models.find((item) => item.id === id);
+    if (!model) continue;
+    const prompt = Number(model.pricing?.prompt);
+    const completion = Number(model.pricing?.completion);
+    if (
+      Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
-      && item.architecture?.input_modalities?.includes("text")
-      && item.architecture?.output_modalities?.includes("text")
-      && (item.endpoints?.includes("chat/completions") ?? true);
-  });
-  if (!model) {
-    throw new AIProviderError("Kein geprüftes kostenloses Textmodell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.", 503, "no_verified_free_chat_model");
+      && model.architecture?.input_modalities?.includes("text")
+      && model.architecture?.output_modalities?.includes("text")
+      && (model.endpoints?.includes("chat/completions") ?? true)
+    ) return model;
   }
-  return model;
+  throw new AIProviderError(
+    "Kein geprüftes kostenloses Textmodell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.",
+    503,
+    "no_verified_free_chat_model",
+  );
 }
 
 export async function createOpenRouterCompletion(input: {
