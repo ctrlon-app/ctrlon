@@ -186,8 +186,8 @@ button:disabled { cursor: not-allowed; }
 }
 
 
-/* Mission Studio: prevent decorative panel motion from overlapping the mission list and section heading. */
+/* Mission Studio: retain the subtle floating effect while giving cards enough vertical room. */
 .mission-console { position: relative; isolation: isolate; }
 .mission-console > *, .mission-console section { min-width: 0; }
-.mission-console .ctrlon-panel { animation: none !important; translate: none !important; }
+.mission-console .ctrlon-panel { animation: ctrlon-float 7s ease-in-out infinite; }
 .mission-console .ctrlon-panel:hover { transform: none !important; }
