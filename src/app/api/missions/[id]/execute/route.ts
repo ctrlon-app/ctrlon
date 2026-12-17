@@ -140,14 +140,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         method: "deterministic source-presence review",
         model: null,
         reviewed_at: new Date().toISOString(),
-        summary: "Die Suchergebnisse wurden gespeichert. Eine modellgestützte Quellenbewertung war nicht verfügbar; deshalb werden Aussagen nicht als bestätigt eingestuft.",
+        summary: "Suchergebnisse wurden gespeichert. Eine KI-Prüfung war nicht verfügbar; Aussagen werden daher nicht als bestätigt eingestuft.",
         findings: [{
           claim: step.title,
           assessment: "not_verifiable",
-          evidence: "Eine unabhängige Bewertung der gespeicherten Auszüge konnte nicht durchgeführt werden.",
+          evidence: "Eine modellgestützte Bewertung der gespeicherten Suchauszüge konnte nicht durchgeführt werden.",
           sourceUrls: sourceList.map((source) => source.url).filter(Boolean),
         }],
-        limitations: ["Modellprüfung nicht verfügbar. Keine Aussage wird als unabhängig verifiziert dargestellt."],
+        limitations: ["KI-Quellenprüfung nicht verfügbar. Keine Aussage wird als unabhängig verifiziert dargestellt."],
         independent_verification: false,
       };
       try {
@@ -163,7 +163,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         reviewed = { ...reviewed, method: "model-assisted source comparison", model: model.id, summary: parsed.data.summary, findings: parsed.data.findings, limitations: parsed.data.limitations };
       } catch (reviewError) {
         const reason = reviewError instanceof AIProviderError ? reviewError.code : "verification_unavailable";
-        reviewed = { ...reviewed, limitations: [...reviewed.limitations, "Modellprüfung nicht verfügbar (" + reason + ")."] };
+        reviewed = { ...reviewed, limitations: [...reviewed.limitations, "KI-Quellenprüfung nicht verfügbar (" + reason + ")."] };
       }
       const { data: saved, error: saveError } = await supabase.from("mission_steps").update({ status: "completed", verification: reviewed, completed_at: new Date().toISOString() }).eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
       if (saveError || !saved) throw new Error("Das Prüfprotokoll konnte nicht sicher gespeichert werden.");
