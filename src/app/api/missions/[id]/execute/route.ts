@@ -158,7 +158,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!claimedMission) return NextResponse.json({ error: "Der Abschlussbericht wird bereits erstellt.", code: "report_claimed", retryable: true }, { status: 409 });
 
   try {
-    const model = await freeModel();
+    const model = await getVerifiedFreeChatModel();
     const sourceMap = steps.flatMap((item) => {
       const data = item.output && typeof item.output === "object" ? (item.output as Record<string, unknown>).research as { results?: Array<{ title?: string; url?: string; excerpt?: string }> } | undefined : undefined;
       return (data?.results ?? []).map((source) => ({ step: item.title, title: source.title ?? "", url: source.url ?? "", excerpt: source.excerpt ?? "" }));
@@ -197,7 +197,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!claimedMission) return NextResponse.json({ error: "Der Abschlussbericht wird bereits erstellt. Bitte kurz warten.", code: "report_claimed" }, { status: 409 });
 
   try {
-    const model = await freeModel();
+    const model = await getVerifiedFreeChatModel();
     const sourceMap = steps.flatMap((item) => {
       const data = item.output && typeof item.output === "object" ? (item.output as Record<string, unknown>).research as { results?: Array<{ title?: string; url?: string; excerpt?: string }> } | undefined : undefined;
       return (data?.results ?? []).map((source) => ({ step: item.title, title: source.title ?? "", url: source.url ?? "", excerpt: source.excerpt ?? "" }));
