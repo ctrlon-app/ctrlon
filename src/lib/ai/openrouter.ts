@@ -84,7 +84,7 @@ export async function createOpenRouterCompletion(input: {
       stream: false,
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(35000),
   });
 
   const payload: unknown = await response.json().catch(() => null);
