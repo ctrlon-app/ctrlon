@@ -87,12 +87,14 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     const completion = Number(model.pricing?.completion);
     const hasTextInput = model.architecture?.input_modalities?.includes("text") ?? false;
     const hasTextOutput = model.architecture?.output_modalities?.includes("text") ?? false;
-    const hasChatEndpoint = model.endpoints?.includes("/api/v1/chat/completions") ?? false;
-
+    // The catalogue request itself filters by endpoints=/api/v1/chat/completions.
+    // OpenRouter exposes per-provider `endpoints` on a separate endpoint, not
+    // on the standard model catalogue object, so checking model.endpoints here
+    // would reject every otherwise-valid free chat model.
     if (
       Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
-      && hasTextInput && hasTextOutput && hasChatEndpoint
+      && hasTextInput && hasTextOutput
     ) return model;
   }
 
