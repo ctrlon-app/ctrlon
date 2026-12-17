@@ -22,7 +22,7 @@ async function WorkspaceContent() {
   if (error || !user) redirect("/anmelden");
 
   const modules = [
-    { href: "/app/missions", number: "01", name: "CTRLON Studio", detail: "Ein Ziel eingeben und direkt eine Website als fertiges Ergebnis erstellen.", status: "Create" },
+    { href: "/app/missions", number: "01", name: "CTRLON Studio", detail: "Recherche-, Analyse- und Arbeitsaufträge planen und ausführen.", status: "Create" },
     { href: "/app/agents", number: "02", name: "Agentenverwaltung", detail: "Spezialisierte Rollen und Fähigkeiten organisieren.", status: "Registry" },
     { href: "/app/workflows", number: "03", name: "Workflow Studio", detail: "Wiederverwendbare Abläufe anlegen und verwalten.", status: "Builder" },
     { href: "/app/plugins", number: "04", name: "Plugin Studio", detail: "Externe Dienste und Fähigkeiten zentral registrieren.", status: "New" },
@@ -40,7 +40,7 @@ async function WorkspaceContent() {
         <h1 className="mt-4 text-4xl font-bold md:text-5xl">Was möchtest du erschaffen?</h1>
         <p className="mt-4 max-w-2xl leading-relaxed text-violet-100/60">Beschreibe dein Ziel. CTRLON entwickelt daraus ein konkretes Ergebnis, das du direkt ansehen und weiterverwenden kannst.</p>
       </section>
-      <section className="mb-8"><Link href="/app/missions" className="ctrlon-panel group flex flex-wrap items-center justify-between gap-6 rounded-2xl p-7"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">START HERE · CTRLON STUDIO</p><h2 className="mt-3 text-2xl font-semibold">Erstelle dein erstes digitales Produkt.</h2><p className="mt-2 max-w-2xl text-sm text-violet-100/60">Website, Vorschau und exportierbare HTML-Datei aus einer einzigen Beschreibung.</p></div><span className="rounded-xl bg-violet-500 px-5 py-3 text-sm font-semibold text-white group-hover:bg-violet-400">Jetzt erstellen →</span></Link></section>
+      <section className="mb-8"><Link href="/app/missions" className="ctrlon-panel group flex flex-wrap items-center justify-between gap-6 rounded-2xl p-7"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">START HERE · CTRLON STUDIO</p><h2 className="mt-3 text-2xl font-semibold">Starte deine erste Mission.</h2><p className="mt-2 max-w-2xl text-sm text-violet-100/60">Ein Auftrag. Ein strukturierter Arbeitsplan. Recherche, Analyse und nachvollziehbare Ergebnisse.</p></div><span className="rounded-xl bg-violet-500 px-5 py-3 text-sm font-semibold text-white group-hover:bg-violet-400">Mission starten →</span></Link></section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {modules.map((module) => <Link key={module.href} href={module.href} className="ctrlon-panel group rounded-2xl p-6">
           <div className="flex items-center justify-between"><span className="text-xs tracking-[0.2em] text-violet-300/70">{module.number}</span><span className="rounded-full border border-violet-300/25 bg-violet-400/5 px-3 py-1 text-[11px] text-violet-100">{module.status}</span></div>
