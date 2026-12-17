@@ -34,11 +34,14 @@ function parseJson(content: string): unknown {
 }
 async function freeModel() {
   const models = await listOpenRouterModels();
+  // The free router selects a chat-capable free model. Alphabetically selecting
+  // the first zero-priced catalogue entry can pick embeddings, rerankers or classifiers.
   const model = models.find((item) => {
     const input = Number(item.pricing?.prompt), output = Number(item.pricing?.completion);
-    return Number.isFinite(input) && Number.isFinite(output) && input === 0 && output === 0;
+    return item.id === "openrouter/free"
+      && Number.isFinite(input) && Number.isFinite(output) && input === 0 && output === 0;
   });
-  if (!model) throw new AIProviderError("Kein eindeutig kostenloses Modell verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.", 503, "no_verified_free_model");
+  if (!model) throw new AIProviderError("Der kostenlose OpenRouter-Router ist nicht verfügbar. CTRLON startet keine kostenpflichtige Ausweichroute.", 503, "no_verified_free_chat_model");
   return model;
 }
 function hasValidWorkerSecret(request: Request): boolean {
