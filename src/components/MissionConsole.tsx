@@ -221,16 +221,12 @@ export default function MissionConsole() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Projekt konnte nicht angelegt werden.");
       missionId = data.mission?.id;
+      if (!missionId) throw new Error("Projekt wurde angelegt, aber die Projekt-ID fehlt.");
       setTitle("");
       setGoal("");
-      if (!missionId) throw new Error("Projekt wurde angelegt, aber die Projekt-ID fehlt.");
-      setNotice("Projekt angelegt. CTRLON entwirft jetzt die Website …");
+      setNotice("Projekt angelegt. CTRLON Studio erstellt jetzt die Website …");
       await load();
-      const buildResponse = await fetch(`/api/missions/${missionId}/build`, { method: "POST" });
-      const buildData = await buildResponse.json();
-      if (!buildResponse.ok) throw new Error(buildData.error ?? "Projekt wurde gespeichert, die Website-Erstellung ist fehlgeschlagen.");
-      setNotice("Website erstellt und als bearbeitbares Projekt gespeichert.");
-      await load();
+      await buildWebsite(missionId);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Das Projekt konnte nicht erstellt werden.");
       await load();
@@ -238,6 +234,7 @@ export default function MissionConsole() {
       setBusy(false);
     }
   }
+
   return (
     <div className="mission-console grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <form onSubmit={submit} className="ctrlon-panel h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
