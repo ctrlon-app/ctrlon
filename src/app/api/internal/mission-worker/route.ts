@@ -100,14 +100,6 @@ export async function POST(request: Request) {
   let body: ExecutorError = {};
   try { body = await response.json() as ExecutorError; } catch { /* safe defaults below */ }
   const retryable = body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409);
-  const transientProviderFailure = [
-    "empty_model_response",
-    "invalid_model_response",
-    "model_refusal",
-    "tool_call_without_text",
-    "reasoning_without_text",
-    "completion_truncated",
-  ].includes(body.code ?? "");
 
   const { data: failed, error: failError } = await supabase.rpc("fail_mission_job", {
     p_job_id: job.id,
