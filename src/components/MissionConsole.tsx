@@ -299,6 +299,12 @@ export default function MissionConsole() {
                   <div className="flex items-center justify-between gap-3"><p className="text-sm font-medium text-violet-50">{step.position + 1}. {step.title}</p><span className="text-xs text-violet-300/60">{statusLabel[step.status] ?? step.status}</span></div>
                   <p className="mt-1 text-sm text-violet-100/55">{step.description}</p>
                   {step.input?.expected_output ? <p className="mt-2 text-xs text-violet-100/40">Erwartetes Ergebnis: {step.input.expected_output}</p> : null}
+                  {step.output?.execution ? <div className="mt-3 rounded-lg border border-violet-300/15 bg-[#090619] p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">{step.output.execution.kind === "draft" ? "Erstellter Entwurf" : "Analyseergebnis"}</p>
+                    <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-violet-100/75">{step.output.execution.content}</div>
+                    {step.output.execution.keyPoints?.length ? <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-violet-100/60">{step.output.execution.keyPoints.map((point, index) => <li key={index}>{point}</li>)}</ul> : null}
+                    {step.output.execution.limitations?.length ? <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-amber-200/70">{step.output.execution.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul> : null}
+                  </div> : null}
                   {step.verification?.method ? <p className="mt-1 text-xs text-violet-100/40">Prüfung: {step.verification.method}</p> : null}
                   {step.output?.research ? <div className="mt-3 space-y-2 border-t border-violet-300/10 pt-3">
                     <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Recherche · {step.output.research.results.length} Quellen</p>
