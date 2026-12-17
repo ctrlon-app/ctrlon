@@ -10,7 +10,7 @@ type Mission = {
   autonomy_level: string;
   created_at: string;
   execution_job?: { status: string; available_at: string; attempt_count: number; last_error_code?: string | null; last_error_at?: string | null; retryable: boolean } | null;
-  result?: { artifactType?: string; title?: string; executiveSummary?: string; reportMarkdown?: string; keyFindings?: string[]; sourceUrls?: string[]; limitations?: string[]; generatedAt?: string; sourceCount?: number; verificationNotice?: string; html?: string; model?: string; verification?: { schemaValid: boolean; scriptsExecuted: boolean } } | null;
+  result?: { artifactType?: string; title?: string; executiveSummary?: string; reportMarkdown?: string; keyFindings?: string[]; sourceUrls?: string[]; limitations?: string[]; generatedAt?: string; sourceCount?: number; verificationNotice?: string; html?: string; model?: string | null; generationMode?: "model" | "template_fallback"; generationWarning?: string | null; verification?: { schemaValid: boolean; scriptsExecuted: boolean; notice?: string } } | null;
   input_context?: { planning?: { success_criteria?: string[]; model?: string } };
   mission_steps?: Array<{
     id: string;
@@ -330,12 +330,12 @@ export default function MissionConsole() {
               </div> : null}
               {mission.result?.artifactType === "website" && mission.result.html ? <div className="mt-5 overflow-hidden rounded-xl border border-violet-300/20 bg-white">
                 <div className="flex items-center justify-between bg-[#100b20] px-4 py-3 text-xs text-violet-100/70">
-                  <span>LIVE WEBSITE PREVIEW</span>
-                  <span>{mission.result.model}</span>
+                  <span>{mission.result.generationMode === "template_fallback" ? "STARTVORLAGE · LIVE VORSCHAU" : "LIVE WEBSITE PREVIEW"}</span>
+                  <span>{mission.result.model ?? "CTRLON TEMPLATE"}</span>
                 </div>
                 <iframe title={mission.result.title ?? mission.title} srcDoc={mission.result.html} sandbox="" className="h-[620px] w-full bg-white" />
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-[#100b20] p-4">
-                  <span className="text-xs text-violet-100/50">Seitenmodell geprüft · Skripte nicht ausgeführt</span>
+                  <span className="text-xs text-violet-100/50">{mission.result.verification?.notice ?? "Seitenmodell geprüft · Skripte nicht ausgeführt"}</span>
                   <button type="button" onClick={() => downloadWebsite(mission.result!)} className="rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-400">HTML herunterladen</button>
                 </div>
               </div> : null}
