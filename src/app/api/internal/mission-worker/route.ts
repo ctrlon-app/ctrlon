@@ -6,7 +6,7 @@ export const maxDuration = 60;
 
 function hasValidWorkerSecret(request: Request): boolean {
   const expected = process.env.CTRLON_WORKER_SECRET;
-  const supplied = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
+  const supplied = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   if (!expected || !supplied) return false;
   const expectedBytes = Buffer.from(expected);
   const suppliedBytes = Buffer.from(supplied);
