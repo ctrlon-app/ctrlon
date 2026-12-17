@@ -13,6 +13,6 @@
       "concurrency": { "limit": 1 }
     }
   ],
-  "triggers": { "crons": ["*/30 * * * *"] },
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": { "CTRLON_WORKER_URL": "https://ctrlon.app/api/internal/mission-worker" }
 }

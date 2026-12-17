@@ -34,7 +34,7 @@ async function hasValidSecret(request: Request, expected: string): Promise<boole
 export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueueParams> {
   async run(event: WorkflowEvent<MissionQueueParams>, step: WorkflowStep) {
     let processed = 0;
-    const maxStages = event.schedule ? 1 : MAX_STAGES_PER_RUN;
+    const maxStages = MAX_STAGES_PER_RUN;
 
     for (let index = 0; index < maxStages; index += 1) {
       const result = await step.do(
@@ -79,20 +79,10 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
 
 export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil((async () => {
-      const response = await fetch(env.CTRLON_WORKER_URL, {
-        method: "POST",
-        headers: {
-          "x-ctrlon-worker-secret": env.CTRLON_WORKER_SECRET,
-          "content-type": "application/json",
-        },
-        body: "{}",
-        signal: AbortSignal.timeout(65_000),
-      });
-      if (!response.ok && response.status !== 204) {
-        throw new Error("Mission recovery worker returned HTTP " + response.status);
-      }
-    })());
+    ctx.waitUntil(env.MISSION_QUEUE.create({
+      id: "recovery-" + crypto.randomUUID(),
+      params: { source: "enqueue" },
+    }));
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });

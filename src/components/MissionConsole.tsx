@@ -184,6 +184,12 @@ export default function MissionConsole() {
     mission.execution_job?.status === "running"
   );
 
+  function missionDisplayStatus(mission: Mission): string {
+    if (mission.execution_job?.status === "queued") return "queued";
+    if (mission.execution_job?.status === "running") return "running";
+    return mission.status;
+  }
+
   useEffect(() => {
     if (!hasActiveMissions) return;
     const interval = window.setInterval(() => {
@@ -267,7 +273,7 @@ export default function MissionConsole() {
             <article key={mission.id} className="ctrlon-panel rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">{mission.title}</h3>
-                <span className="rounded-full border border-violet-300/20 px-3 py-1 text-xs text-violet-200">{statusLabel[mission.status] ?? mission.status}</span>
+                <span className="rounded-full border border-violet-300/20 px-3 py-1 text-xs text-violet-200">{statusLabel[missionDisplayStatus(mission)] ?? missionDisplayStatus(mission)}</span>
               </div>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-violet-100/60">{mission.goal}</p>
               {mission.input_context?.planning?.success_criteria?.length ? <div className="mt-4 rounded-xl border border-violet-300/15 bg-[#090619]/70 p-4">
@@ -329,9 +335,10 @@ export default function MissionConsole() {
                 {planningId === mission.id ? "Plan wird erstellt …" : "Arbeitsplan erstellen"}
               </button> : null}
               {(mission.status === "ready" || mission.status === "running" || (mission.status === "failed" && mission.execution_job?.retryable)) && mission.mission_steps?.length ? <button type="button" onClick={() => void executeMission(mission.id)} disabled={executingId === mission.id || mission.execution_job?.status === "queued" || mission.execution_job?.status === "running"} className="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400 disabled:opacity-60">
-                {executingId === mission.id ? "Wird eingereiht …" : mission.execution_job?.status === "queued" || mission.execution_job?.status === "running" ? "Hintergrundausführung aktiv" : mission.status === "failed" && mission.execution_job?.retryable ? "Erneut versuchen" : mission.status === "running" ? "Hintergrundausführung starten" : "Im Hintergrund ausführen"}
+                {executingId === mission.id ? "Wird eingereiht …" : mission.execution_job?.status === "queued" ? "Wartet auf nächsten Arbeitsschritt" : mission.execution_job?.status === "running" ? "Wird gerade ausgeführt" : mission.status === "failed" && mission.execution_job?.retryable ? "Erneut versuchen" : mission.status === "running" ? "Hintergrundausführung starten" : "Im Hintergrund ausführen"}
               </button> : null}
-              {mission.execution_job?.status === "queued" || mission.execution_job?.status === "running" ? <p className="mt-2 text-xs text-emerald-200/70">Hintergrundausführung aktiv. Die Seite kann geschlossen werden; der Fortschritt wird serverseitig gespeichert.</p> : null}
+              {mission.execution_job?.status === "queued" ? <div className="mt-2 rounded-lg border border-amber-300/15 bg-amber-300/5 p-3 text-xs text-amber-100/80"><p>Wartet auf Wiederaufnahme. Der nächste Versuch ist für {new Date(mission.execution_job.available_at).toLocaleTimeString("de-DE")} geplant.</p><p className="mt-1">Versuch {mission.execution_job.attempt_count}{mission.execution_job.last_error_code ? " · letzter Fehler: " + mission.execution_job.last_error_code : ""}. Der Browser kann geschlossen werden.</p></div> : null}
+              {mission.execution_job?.status === "running" ? <p className="mt-2 text-xs text-emerald-200/70">Ein Worker bearbeitet gerade den nächsten Schritt. Der Browser kann geschlossen werden.</p> : null}
               {mission.result ? <div className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-200">Abschlussbericht</p>
                 <h4 className="mt-2 text-lg font-semibold text-white">{mission.result.title}</h4>

@@ -48,8 +48,15 @@ export async function POST(request: Request) {
       p_error_code: "executor_transport_failed",
       p_retryable: true,
     });
-    if (failError) return NextResponse.json({ error: "Job recovery could not be persisted", code: "job_recovery_failed" }, { status: 503 });
-    return NextResponse.json({ status: "processed", jobId: job.id, missionId: job.mission_id, outcome: failed?.status === "failed" ? "failed" : "requeued" });
+    if (failError || !failed) return NextResponse.json({ error: "Job recovery could not be persisted", code: "job_recovery_failed" }, { status: 503 });
+    const retryAt = failed.available_at ? new Date(failed.available_at).getTime() : Date.now();
+    return NextResponse.json({
+      status: "processed",
+      jobId: job.id,
+      missionId: job.mission_id,
+      outcome: failed.status === "failed" ? "failed" : "requeued",
+      retryAfterSeconds: failed.status === "queued" ? Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)) : undefined,
+    });
   }
 
   if (response.ok) {
@@ -80,26 +87,18 @@ export async function POST(request: Request) {
     });
     if (ackError || !acknowledged) return NextResponse.json({ error: "Job acknowledgement failed", code: "job_ack_failed" }, { status: 503 });
 
+    const nextAvailableAt = acknowledged.available_at ? new Date(acknowledged.available_at).getTime() : Date.now();
     return NextResponse.json({
       status: "processed",
       jobId: job.id,
       missionId: job.mission_id,
       outcome: result.status === "completed" ? "completed" : "requeued",
-      retryAfterSeconds: result.status === "completed" ? undefined : 1,
+      retryAfterSeconds: result.status === "completed" ? undefined : Math.max(1, Math.ceil((nextAvailableAt - Date.now()) / 1000)),
     });
   }
 
   let body: ExecutorError = {};
   try { body = await response.json() as ExecutorError; } catch { /* safe defaults below */ }
-  const retryable = body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409);
-  const transientProviderFailure = [
-    "empty_model_response",
-    "invalid_model_response",
-    "model_refusal",
-    "tool_call_without_text",
-    "reasoning_without_text",
-    "completion_truncated",
-  ].includes(body.code ?? "");
   const retryable = body.retryable ?? (response.status >= 500 || response.status === 429 || response.status === 409);
   const transientProviderFailure = [
     "empty_model_response",
