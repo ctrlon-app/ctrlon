@@ -4,7 +4,7 @@ import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel }
 import { siteConfigSchema } from "@/lib/sites/schema";
 import { renderSiteHtml } from "@/lib/sites/render-html";
 
-export const maxDuration = 60;
+export const maxDuration = 40;
 
 function parseJson(content: string): unknown {
   const clean = content.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
