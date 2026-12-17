@@ -13,6 +13,7 @@ type WorkerResult =
 
 const MAX_STAGES_PER_RUN = 25;
 const STEP_TIMEOUT = "70 seconds";
+const MAX_RETRY_WAIT_SECONDS = 900;
 
 async function hasValidSecret(request: Request, expected: string): Promise<boolean> {
   if (!expected) return false;
@@ -65,9 +66,9 @@ export class MissionQueueWorkflow extends WorkflowEntrypoint<Env, MissionQueuePa
 
       if (result.status === "idle") return { status: "idle", processed };
       processed += 1;
-      if (result.outcome === "requeued" && index + 1 < maxStages) {
-        const delay = Math.max(1, Math.min(900, result.retryAfterSeconds ?? 20));
-        await step.sleep("wait for retry backoff " + (index + 1), delay + " seconds");
+      if (result.outcome === "requeued") {
+        const delay = Math.max(1, Math.min(MAX_RETRY_WAIT_SECONDS, result.retryAfterSeconds ?? 30));
+        await step.sleep("wait for persisted retry " + (index + 1), delay + " seconds");
       }
       if (result.outcome === "failed") return { status: "job_failed", processed };
     }
