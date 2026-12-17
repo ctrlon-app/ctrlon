@@ -189,7 +189,7 @@ export default function MissionConsole() {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+    <div className="mission-console grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <form onSubmit={submit} className="ctrlon-panel h-fit rounded-2xl border border-violet-300/15 bg-[#0F0A26] p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/70">Neue Mission</p>
         <h2 className="mt-2 text-xl font-semibold">Was soll CTRLON erreichen?</h2>
