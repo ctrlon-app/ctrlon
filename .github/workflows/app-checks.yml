@@ -7,6 +7,7 @@ on:
     paths:
       - "src/**"
       - "public/**"
+      - "supabase/**"
       - "package.json"
       - "package-lock.json"
       - "tsconfig.json"
@@ -25,7 +26,21 @@ permissions:
 jobs:
   app-quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ctrlon_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ctrlon_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ctrlon_test
       NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder-publishable-key
@@ -45,6 +60,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Durable mission queue database tests
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/durable_mission_jobs.sql
       - name: TypeScript
         run: npx tsc --noEmit
       - name: ESLint
