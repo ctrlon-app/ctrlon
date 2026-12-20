@@ -123,6 +123,7 @@ export async function POST(
       preferredModel: freeModel.id,
       maxTokens: 2200,
       responseFormat: "json_object",
+      validateContent: (content) => { try { return reviewSchema.safeParse(parseJson(content)).success; } catch { return false; } },
       messages: [
         {
           role: "system",
