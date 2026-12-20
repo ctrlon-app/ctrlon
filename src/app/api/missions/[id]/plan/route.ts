@@ -63,7 +63,7 @@ export async function POST(
     const completion = await createFreeOpenRouterCompletion({
       preferredModel: freeModel.id,
       fallbackModels: freeModel.fallbackModels,
-      maxTokens: 2200,
+      maxTokens: 1800,
       validateContent: (content) => { try { return planSchema.safeParse(parseModelJson(content)).success; } catch { return false; } },
       messages: [
         {
