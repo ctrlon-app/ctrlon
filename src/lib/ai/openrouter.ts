@@ -66,7 +66,12 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
 }
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
-  const catalog = await listOpenRouterModels(undefined, 7000).catch(() => []);
+  const [catalog, museLookup, nemotronLookup] = await Promise.all([
+    listOpenRouterModels(undefined, 7000).catch(() => []),
+    listOpenRouterModels("muse-ember-1.1", 3000).catch(() => []),
+    listOpenRouterModels("nemotron-3.5-lightning", 3000).catch(() => []),
+  ]);
+  const allCatalog = [...new Map([...museLookup, ...nemotronLookup, ...catalog].map((model) => [model.id, model])).values()];
   const isVerifiedTextFreeModel = (model: OpenRouterModel) => {
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
@@ -79,10 +84,10 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
       && (model.architecture?.output_modalities?.includes("text") ?? false);
   };
 
-  const byId = new Map(catalog.filter(isVerifiedTextFreeModel).map((model) => [model.id, model]));
+  const byId = new Map(allCatalog.filter(isVerifiedTextFreeModel).map((model) => [model.id, model]));
   const preferredIds = ["meta/muse-ember-1.1:free", "nvidia/nemotron-3.5-lightning:free"];
   const preferred = preferredIds.map((id) => byId.get(id)).filter((model): model is OpenRouterModel => Boolean(model));
-  const additional = catalog.filter(isVerifiedTextFreeModel).filter((model) => !preferredIds.includes(model.id));
+  const additional = allCatalog.filter(isVerifiedTextFreeModel).filter((model) => !preferredIds.includes(model.id));
   const verifiedModels = [...preferred, ...additional].slice(0, 2);
 
   if (verifiedModels.length > 0) {
