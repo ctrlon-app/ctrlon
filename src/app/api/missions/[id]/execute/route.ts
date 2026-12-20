@@ -8,6 +8,7 @@ import { ResearchProviderError, searchTavily } from "@/lib/research/tavily";
 
 export const maxDuration = 40;
 const MAX_REPORT_ATTEMPTS = 3;
+const MAX_STEP_ATTEMPTS = 3;
 const LEASE_MS = 90_000;
 const reviewSchema = z.object({
   summary: z.string().trim().min(1).max(1200),
@@ -240,15 +241,30 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "mission.step.completed", payload: { step_id: step.id, model: reviewed.model, method: reviewed.method, findings: reviewed.findings.length } });
       return NextResponse.json({ status: "step_completed", stepId: step.id, stepTitle: step.title, progress: { completed: completedCount + 1, total: steps.length }, verificationMethod: reviewed.method });
     } catch (caught) {
-      const retryable = caught instanceof AIProviderError ? caught.code !== "free_model_unavailable" && (caught.status >= 500 || caught.status === 429) : caught instanceof ResearchProviderError ? caught.status >= 500 || caught.status === 429 : true;
+      const stepAttemptCount = Number(verification.attempt_count ?? 0) + 1;
+      const providerRetryable = caught instanceof AIProviderError
+        ? caught.code !== "free_model_unavailable" && (caught.status >= 500 || caught.status === 429)
+        : caught instanceof ResearchProviderError
+          ? caught.status >= 500 || caught.status === 429
+          : true;
+      const retryable = providerRetryable && stepAttemptCount < MAX_STEP_ATTEMPTS;
       const errorCode = caught instanceof AIProviderError || caught instanceof ResearchProviderError ? caught.code : "execution_failed";
+      const errorMessage = caught instanceof Error ? caught.message.slice(0, 500) : "Unbekannter Ausführungsfehler";
       await supabase.from("mission_steps").update({
         status: research?.results?.length ? "ready" : "pending",
         started_at: null,
-        verification: { ...verification, status: "pending", attempt_count: Number(verification.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString(), last_error: errorCode, last_error_message: caught instanceof Error ? caught.message.slice(0, 500) : "Unbekannter Ausführungsfehler", retryable },
+        verification: {
+          ...verification,
+          status: retryable ? "pending" : "failed",
+          attempt_count: stepAttemptCount,
+          last_attempt_at: now.toISOString(),
+          last_error: errorCode,
+          last_error_message: errorMessage,
+          retryable,
+        },
       }).eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken });
-      if (caught instanceof AIProviderError || caught instanceof ResearchProviderError) return NextResponse.json({ error: caught.message, code: caught.code, retryable }, { status: caught.status });
-      return NextResponse.json({ error: caught instanceof Error ? caught.message : "Die Ausführung ist fehlgeschlagen.", code: "mission_step_failed", retryable: true }, { status: 502 });
+      if (caught instanceof AIProviderError || caught instanceof ResearchProviderError) return NextResponse.json({ error: errorMessage, code: caught.code, retryable }, { status: caught.status });
+      return NextResponse.json({ error: errorMessage, code: "mission_step_failed", retryable }, { status: 502 });
     }
   }
 
