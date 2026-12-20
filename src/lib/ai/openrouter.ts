@@ -144,7 +144,7 @@ export async function createOpenRouterCompletion(input: {
   }
 
   if (!payload || typeof payload !== "object" || !("choices" in payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
-    throw new AIProviderError("OpenRouter lieferte keine Chat-Choice.", 502, "invalid_model_response");
+    throw new AIProviderError("OpenRouter lieferte keine Chat-Choice für Modell " + input.model + ".", 502, "invalid_model_response");
   }
 
   const root = payload as Record<string, unknown>;
