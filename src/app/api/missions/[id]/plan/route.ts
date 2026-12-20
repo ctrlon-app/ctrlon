@@ -122,7 +122,7 @@ export async function POST(
           ...previousContext,
           planning: {
             success_criteria: parsed.data.successCriteria,
-            model: freeModel.id,
+            model: completion.model,
           },
         },
       })
@@ -153,13 +153,13 @@ export async function POST(
       mission_id: mission.id,
       user_id: user.id,
       event_type: "mission.plan_created",
-      payload: { model: freeModel.id, step_count: steps.length, success_criteria: parsed.data.successCriteria },
+      payload: { model: completion.model, step_count: steps.length, success_criteria: parsed.data.successCriteria },
     });
 
     return NextResponse.json({
       missionId: mission.id,
       status: "ready",
-      model: freeModel.id,
+      model: completion.model,
       stepsCreated: steps.length,
       successCriteria: parsed.data.successCriteria,
       warning: eventError ? "Der Plan wurde gespeichert, das Ereignisprotokoll konnte jedoch nicht ergänzt werden." : undefined,
