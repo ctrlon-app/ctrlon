@@ -156,7 +156,9 @@ export default function MissionConsole() {
       const response = await fetch(`/api/missions/${missionId}/queue`, { method: "POST" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Die Mission konnte nicht eingereiht werden.");
-      setNotice("Mission eingereiht. CTRLON führt sie serverseitig aus und speichert jeden Fortschritt.");
+      setNotice(data.schedulerTriggered
+        ? "Mission eingereiht. Der Worker wurde direkt angestoßen und speichert jeden Fortschritt."
+        : "Mission dauerhaft eingereiht. Der direkte Worker-Aufruf war nicht verfügbar; der geplante Hintergrundlauf übernimmt die Mission automatisch.");
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Die Mission konnte nicht gestartet werden.");
