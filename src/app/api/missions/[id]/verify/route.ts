@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
+import { AIProviderError, createFreeOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
 
 const requestSchema = z.object({ stepId: z.string().uuid() });
 const LEASE_DURATION_MS = 90_000;
@@ -119,8 +119,8 @@ export async function POST(
       })),
     };
 
-    const completion = await createOpenRouterCompletion({
-      model: freeModel.id,
+    const completion = await createFreeOpenRouterCompletion({
+      preferredModel: freeModel.id,
       maxTokens: 2200,
       responseFormat: "json_object",
       messages: [
