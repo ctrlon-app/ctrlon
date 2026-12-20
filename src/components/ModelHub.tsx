@@ -8,7 +8,12 @@ type Model = {
   context_length?: number;
   pricing?: { prompt?: string; completion?: string };
 };
-type ModelCatalog = { configured: boolean; models: Model[]; error?: string };
+type ModelCatalog = {
+  configured: boolean;
+  models: Model[];
+  error?: string;
+  usage?: { freeModelDailyRequests?: { used: number; limit: number; remaining: number } } | null;
+};
 
 function pricePerMillion(value?: string) {
   const price = Number(value);
@@ -88,6 +93,15 @@ export default function ModelHub() {
         <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Einrichtung</p>
         <p className="mt-2 text-sm text-violet-100/70">In Vercel die Umgebungsvariable <code className="text-violet-200">OPENROUTER_API_KEY</code> für Preview und Production hinterlegen. Danach ist ein neuer Build erforderlich.</p>
       </div>
+      {catalog.usage?.freeModelDailyRequests && <div className="mt-5 rounded-xl border border-violet-300/15 bg-[#090619] p-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Free-Modell-Anfragen heute (UTC)</p>
+        <p className="mt-2 text-sm text-violet-100/80">
+          {catalog.usage.freeModelDailyRequests.used.toLocaleString("de-DE")} / {catalog.usage.freeModelDailyRequests.limit.toLocaleString("de-DE")} verwendet
+        </p>
+        <p className={`mt-1 text-xs ${catalog.usage.freeModelDailyRequests.remaining === 0 ? "text-amber-300" : "text-violet-100/50"}`}>
+          {catalog.usage.freeModelDailyRequests.remaining.toLocaleString("de-DE")} verbleibend
+        </p>
+      </div>}
       <p className="mt-5 text-xs text-violet-100/40">{catalog.models.length} Modelle im OpenRouter-Katalog</p>
     </section>
 
