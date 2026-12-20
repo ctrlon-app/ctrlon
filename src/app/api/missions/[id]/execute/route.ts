@@ -141,7 +141,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         const completion = await createFreeOpenRouterCompletion({
           preferredModel: model.id,
           fallbackModels: model.fallbackModels,
-          maxTokens: 2200,
+          maxTokens: 1400,
           validateContent: (content) => { try { return artifactSchema.safeParse(parseJson(content)).success; } catch { return false; } },
           messages: stepMessages,
         });
