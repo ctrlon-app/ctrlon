@@ -240,7 +240,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: "mission.step.completed", payload: { step_id: step.id, model: reviewed.model, method: reviewed.method, findings: reviewed.findings.length } });
       return NextResponse.json({ status: "step_completed", stepId: step.id, stepTitle: step.title, progress: { completed: completedCount + 1, total: steps.length }, verificationMethod: reviewed.method });
     } catch (caught) {
-      const retryable = caught instanceof AIProviderError || caught instanceof ResearchProviderError ? caught.status >= 500 || caught.status === 429 : true;
+      const retryable = caught instanceof AIProviderError ? caught.code !== "free_model_unavailable" && (caught.status >= 500 || caught.status === 429) : caught instanceof ResearchProviderError ? caught.status >= 500 || caught.status === 429 : true;
       const errorCode = caught instanceof AIProviderError || caught instanceof ResearchProviderError ? caught.code : "execution_failed";
       await supabase.from("mission_steps").update({
         status: research?.results?.length ? "ready" : "pending",
@@ -354,7 +354,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     await supabase.from("mission_events").insert({ mission_id: mission.id, user_id: userId, event_type: finalStatus === "partial" ? "mission.partial" : "mission.completed", payload: { model: modelId, source_count: uniqueUrls.length, step_count: steps.length, generation_warning: generationWarning } });
     return NextResponse.json({ status: finalStatus, result, progress: { completed: steps.length, total: steps.length } });
   } catch (caught) {
-    const retryable = caught instanceof AIProviderError ? caught.status >= 500 || caught.status === 429 : true;
+    const retryable = caught instanceof AIProviderError ? caught.code !== "free_model_unavailable" && (caught.status >= 500 || caught.status === 429) : true;
     const errorCode = caught instanceof AIProviderError ? caught.code : "report_failed";
     await supabase.from("missions").update({
       verification: {
