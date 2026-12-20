@@ -307,8 +307,8 @@ export async function createFreeOpenRouterCompletion(input: {
     const completion = await createOpenRouterCompletion({
       model,
       messages: input.messages,
-      maxTokens: model === "openrouter/free" ? Math.min(input.maxTokens ?? 1200, 1200) : input.maxTokens,
-      reasoningEffort: includeReasoning ? input.reasoningEffort : undefined,
+      maxTokens: model === "openrouter/free" ? Math.max(input.maxTokens ?? 1200, 6000) : input.maxTokens,
+      reasoningEffort: includeReasoning ? (input.reasoningEffort ?? (model === "openrouter/free" ? "low" : undefined)) : undefined,
       responseFormat: undefined,
     });
     if (input.validateContent && !input.validateContent(completion.content)) {
@@ -325,7 +325,7 @@ export async function createFreeOpenRouterCompletion(input: {
       if (!(error instanceof AIProviderError) || error.code === "provider_auth_failed" || error.code === "provider_not_configured") throw error;
       lastError = error;
       failures.push(model + ": " + error.code + " " + error.message.slice(0, 140));
-      if (input.reasoningEffort && fallbackCodes.has(error.code)) {
+      if ((input.reasoningEffort || model === "openrouter/free") && fallbackCodes.has(error.code)) {
         try {
           return await requestCompletion(model, false);
         } catch (retryError) {
