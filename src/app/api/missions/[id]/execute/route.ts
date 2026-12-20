@@ -224,7 +224,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         if (!parsed.success) throw new AIProviderError("Das Prüfmodell lieferte kein gültiges Prüfprotokoll.", 502, "invalid_review_format");
         const allowedUrls = new Set(sourceList.map((source) => source.url));
         if (parsed.data.findings.some((finding) => finding.sourceUrls.some((url) => !allowedUrls.has(url)))) throw new AIProviderError("Das Prüfmodell referenzierte eine nicht bereitgestellte Quelle.", 502, "untrusted_source_reference");
-        reviewed = { ...reviewed, method: "model-assisted source comparison", model: model.id, summary: parsed.data.summary, findings: parsed.data.findings, limitations: parsed.data.limitations };
+        reviewed = { ...reviewed, method: "model-assisted source comparison", model: completion.model, summary: parsed.data.summary, findings: parsed.data.findings, limitations: parsed.data.limitations };
       } catch (reviewError) {
         const reason = reviewError instanceof AIProviderError ? reviewError.code : "verification_unavailable";
         reviewed = { ...reviewed, limitations: [...reviewed.limitations, "KI-Quellenprüfung nicht verfügbar (" + reason + ")."] };
