@@ -168,6 +168,34 @@ begin
 end $$;
 reset role;
 
+-- Partial mission results are terminal and must not be retried forever.
+insert into public.missions(id,user_id,status) values
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','11111111-1111-4111-8111-111111111111','ready');
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.enqueue_mission_job('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+reset role;
+
+set role service_role;
+do $
+declare
+  j public.mission_jobs%rowtype;
+begin
+  select * into j from public.claim_next_mission_job('ci-partial-worker');
+  if j.id is null or j.mission_id <> 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' then
+    raise exception 'partial-result mission was not claimable';
+  end if;
+  update public.missions set status='partial' where id=j.mission_id;
+  perform public.acknowledge_mission_job(j.id,j.lease_token);
+  if not exists (
+    select 1 from public.mission_jobs
+    where id=j.id and status='completed' and lease_token is null
+  ) then
+    raise exception 'partial mission result was not acknowledged as terminal';
+  end if;
+end $;
+reset role;
+
 -- Worker-only RPCs are not executable by browser roles.
 do $$
 begin
