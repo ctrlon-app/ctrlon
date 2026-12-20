@@ -51,6 +51,7 @@ grant all on public.mission_events to service_role;
 
 \ir ../migrations/202612160001_durable_mission_jobs.sql
 \ir ../migrations/202612200001_terminal_provider_failure.sql
+\ir ../migrations/202612200002_retry_reset_failed_verification.sql
 
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
@@ -245,11 +246,11 @@ end $provider$;
 reset role;
 
 insert into public.mission_steps(mission_id,status,output,verification)
-values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','failed','{}'::jsonb,
+values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','pending','{}'::jsonb,
   '{"status":"failed","attempt_count":3,"last_error":"free_model_unavailable","retryable":false}'::jsonb);
 
--- Manual retry is allowed after a terminal model outage and resets only failed
--- steps, while retaining already completed research results.
+-- Manual retry is allowed after a terminal model outage and resets steps with
+-- failed verification metadata, including legacy rows still marked pending.
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select public.enqueue_mission_job('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
