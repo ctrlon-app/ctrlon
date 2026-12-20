@@ -131,7 +131,7 @@ export async function createOpenRouterCompletion(input: {
       messages: input.messages,
       max_tokens: input.maxTokens ?? 1200,
       stream: false,
-      ...(input.reasoningEffort ? { reasoning: { effort: input.reasoningEffort } } : {}),
+      ...(input.reasoningEffort ? { reasoning: { effort: input.reasoningEffort, exclude: true } } : {}),
       ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
@@ -172,7 +172,8 @@ export async function createOpenRouterCompletion(input: {
   const finishReason = typeof firstChoice.finish_reason === "string" ? firstChoice.finish_reason : "unknown";
   const refusal = typeof message.refusal === "string" ? message.refusal : undefined;
   const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls.length : 0;
-  const reasoningPresent = typeof message.reasoning === "string" && message.reasoning.length > 0;
+  const reasoningPresent = (typeof message.reasoning === "string" && message.reasoning.length > 0)
+    || (Array.isArray(message.reasoning_details) && message.reasoning_details.length > 0);
   const responseId = typeof root.id === "string" ? root.id : undefined;
 
   if (!content.trim()) {
@@ -189,5 +190,54 @@ export async function createOpenRouterCompletion(input: {
   }
 
   const usage = "usage" in root && root.usage && typeof root.usage === "object" ? root.usage : null;
-  return { content, usage, finishReason, responseId };
+  return { content, usage, finishReason, responseId, model: typeof root.model === "string" ? root.model : input.model };
+}
+
+
+/**
+ * Executes structured mission work only through zero-priced OpenRouter routes.
+ * If a selected free endpoint returns reasoning without user-facing text, retry
+ * that endpoint without reasoning and then fall back to OpenRouter's free router.
+ */
+export async function createFreeOpenRouterCompletion(input: {
+  preferredModel: string;
+  messages: ChatMessage[];
+  maxTokens?: number;
+  reasoningEffort?: "low" | "medium" | "high";
+  responseFormat?: "json_object";
+}) {
+  const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text", "invalid_model_response", "completion_truncated"]);
+  const models = [...new Set([input.preferredModel, "openrouter/free"])];
+  let lastError: unknown;
+
+  for (const model of models) {
+    try {
+      return await createOpenRouterCompletion({
+        model,
+        messages: input.messages,
+        maxTokens: input.maxTokens,
+        reasoningEffort: input.reasoningEffort,
+        responseFormat: input.responseFormat,
+      });
+    } catch (error) {
+      if (!(error instanceof AIProviderError) || (!fallbackCodes.has(error.code) && error.status < 500 && error.status !== 429)) throw error;
+      lastError = error;
+      if (input.reasoningEffort) {
+        try {
+          return await createOpenRouterCompletion({
+            model,
+            messages: input.messages,
+            maxTokens: input.maxTokens,
+            responseFormat: input.responseFormat,
+          });
+        } catch (retryError) {
+          if (!(retryError instanceof AIProviderError) || (!fallbackCodes.has(retryError.code) && retryError.status < 500 && retryError.status !== 429)) throw retryError;
+          lastError = retryError;
+        }
+      }
+    }
+  }
+
+  if (lastError instanceof Error) throw lastError;
+  throw new AIProviderError("Kein kostenloser Modellendpunkt lieferte nutzbaren Text.", 502, "free_model_unavailable");
 }
