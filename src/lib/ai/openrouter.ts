@@ -119,7 +119,9 @@ export async function createOpenRouterCompletion(input: {
   validateContent?: (content: string) => boolean;
 }) {
   const apiKey = getApiKey();
-  const response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
+  let response: Response;
+  try {
+    response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${apiKey}`,
@@ -136,8 +138,16 @@ export async function createOpenRouterCompletion(input: {
       ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(25_000),
-  });
+    signal: AbortSignal.timeout(12_000),
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+    throw new AIProviderError(
+      timedOut ? "Der kostenlose Modellendpunkt hat nicht rechtzeitig geantwortet." : "Der kostenlose Modellendpunkt war vorübergehend nicht erreichbar.",
+      504,
+      timedOut ? "provider_timeout" : "provider_network_error",
+    );
+  }
 
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -232,7 +242,7 @@ export async function createFreeOpenRouterCompletion(input: {
     } catch (error) {
       if (!(error instanceof AIProviderError) || (!fallbackCodes.has(error.code) && error.status < 500 && error.status !== 429)) throw error;
       lastError = error;
-      if (input.reasoningEffort) {
+      if (input.reasoningEffort && fallbackCodes.has(error.code)) {
         try {
           return await requestCompletion(model, false);
         } catch (retryError) {
