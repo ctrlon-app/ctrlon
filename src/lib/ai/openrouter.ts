@@ -65,42 +65,10 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
 }
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
-  const candidates = [
-    "meta/muse-ember-1.1:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-  ];
-
-  // Probe candidates concurrently. Sequential 15-second catalogue requests
-  // could consume 45 seconds before a mission even started its model call.
-  const lookups = await Promise.allSettled(
-    candidates.map((id) => listOpenRouterModels(id, 7000)),
-  );
-
-  for (let index = 0; index < candidates.length; index += 1) {
-    const lookup = lookups[index];
-    if (lookup.status !== "fulfilled") continue;
-    const model = lookup.value.find((item) => item.id === candidates[index]);
-    if (!model) continue;
-
-    const prompt = Number(model.pricing?.prompt);
-    const completion = Number(model.pricing?.completion);
-    const hasTextInput = model.architecture?.input_modalities?.includes("text") ?? false;
-    const hasTextOutput = model.architecture?.output_modalities?.includes("text") ?? false;
-    // The catalogue request itself filters by endpoints=/api/v1/chat/completions.
-    // OpenRouter exposes per-provider `endpoints` on a separate endpoint, not
-    // on the standard model catalogue object, so checking model.endpoints here
-    // would reject every otherwise-valid free chat model.
-    if (
-      Number.isFinite(prompt) && Number.isFinite(completion)
-      && prompt === 0 && completion === 0
-      && hasTextInput && hasTextOutput
-      && (model.supported_parameters?.includes("response_format") ?? false)
-    ) return model;
-  }
-
-  // OpenRouter documents this router as a zero-priced route that selects
-  // only currently available free models and filters for request capabilities.
-  // Use it when named free catalogue entries are unavailable or have rotated.
+  // Use OpenRouter's free router as the single inference entry point. It selects
+  // currently available free chat models and handles provider fallback itself.
+  // Sequentially probing named free models first caused duplicate requests and
+  // could exceed the worker's 35-second execution window.
   return {
     id: "openrouter/free",
     name: "OpenRouter Free Models Router",
@@ -118,7 +86,9 @@ export async function createOpenRouterCompletion(input: {
   responseFormat?: "json_object";
 }) {
   const apiKey = getApiKey();
-  const response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
+  let response: Response;
+  try {
+    response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${apiKey}`,
@@ -135,8 +105,16 @@ export async function createOpenRouterCompletion(input: {
       ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(25_000),
-  });
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+    throw new AIProviderError(
+      timedOut ? "OpenRouter hat innerhalb von 25 Sekunden nicht geantwortet." : "Die Verbindung zu OpenRouter ist fehlgeschlagen.",
+      504,
+      timedOut ? "provider_timeout" : "provider_network_error",
+    );
+  }
 
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -145,8 +123,15 @@ export async function createOpenRouterCompletion(input: {
       && typeof payload.error.message === "string"
       ? payload.error.message.slice(0, 500)
       : "Die Modellanfrage ist fehlgeschlagen.";
+    const rateLimitDetails = [
+      response.headers.get("x-ratelimit-limit") ? "limit=" + response.headers.get("x-ratelimit-limit") : "",
+      response.headers.get("x-ratelimit-remaining") ? "remaining=" + response.headers.get("x-ratelimit-remaining") : "",
+      response.headers.get("x-ratelimit-reset") ? "reset=" + response.headers.get("x-ratelimit-reset") : "",
+      response.headers.get("retry-after") ? "retry-after=" + response.headers.get("retry-after") : "",
+    ].filter(Boolean).join(", ");
     const status = response.status === 401 ? 502 : response.status;
-    throw new AIProviderError(providerMessage, status, response.status === 401 ? "provider_auth_failed" : "provider_request_failed");
+    const code = response.status === 401 ? "provider_auth_failed" : response.status === 429 ? "provider_rate_limited" : "provider_request_failed";
+    throw new AIProviderError(providerMessage + " (HTTP " + response.status + (rateLimitDetails ? "; " + rateLimitDetails : "") + ")", status, code);
   }
 
   if (!payload || typeof payload !== "object" || !("choices" in payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
@@ -205,39 +190,20 @@ export async function createFreeOpenRouterCompletion(input: {
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high";
   responseFormat?: "json_object";
+  validateContent?: (content: string) => boolean;
 }) {
-  const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text", "invalid_model_response", "completion_truncated"]);
-  const models = [...new Set([input.preferredModel, "openrouter/free"])];
-  let lastError: unknown;
-
-  for (const model of models) {
-    try {
-      return await createOpenRouterCompletion({
-        model,
-        messages: input.messages,
-        maxTokens: input.maxTokens,
-        reasoningEffort: input.reasoningEffort,
-        responseFormat: input.responseFormat,
-      });
-    } catch (error) {
-      if (!(error instanceof AIProviderError) || (!fallbackCodes.has(error.code) && error.status < 500 && error.status !== 429)) throw error;
-      lastError = error;
-      if (input.reasoningEffort) {
-        try {
-          return await createOpenRouterCompletion({
-            model,
-            messages: input.messages,
-            maxTokens: input.maxTokens,
-            responseFormat: input.responseFormat,
-          });
-        } catch (retryError) {
-          if (!(retryError instanceof AIProviderError) || (!fallbackCodes.has(retryError.code) && retryError.status < 500 && retryError.status !== 429)) throw retryError;
-          lastError = retryError;
-        }
-      }
-    }
+  // One application request per stage. The OpenRouter free router already
+  // performs provider selection/fallback; serial model retries multiplied
+  // request usage and could overrun the background worker deadline.
+  const completion = await createOpenRouterCompletion({
+    model: "openrouter/free",
+    messages: input.messages,
+    maxTokens: input.maxTokens,
+    reasoningEffort: input.reasoningEffort,
+    responseFormat: input.responseFormat,
+  });
+  if (input.validateContent && !input.validateContent(completion.content)) {
+    throw new AIProviderError("OpenRouter lieferte eine Antwort, die nicht dem erwarteten strukturierten Format entspricht.", 502, "invalid_structured_output");
   }
-
-  if (lastError instanceof Error) throw lastError;
-  throw new AIProviderError("Kein kostenloser Modellendpunkt lieferte nutzbaren Text.", 502, "free_model_unavailable");
+  return completion;
 }
