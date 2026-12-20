@@ -23,9 +23,9 @@ async function WorkspaceContent() {
 
   const modules = [
     { href: "/app/missions", number: "01", name: "CTRLON Studio", detail: "Recherche-, Analyse- und Arbeitsaufträge planen und ausführen.", status: "Create" },
-    { href: "/app/agents", number: "02", name: "Agentenverwaltung", detail: "Spezialisierte Rollen und Fähigkeiten organisieren.", status: "Registry" },
-    { href: "/app/workflows", number: "03", name: "Workflow Studio", detail: "Wiederverwendbare Abläufe anlegen und verwalten.", status: "Builder" },
-    { href: "/app/plugins", number: "04", name: "Plugin Studio", detail: "Externe Dienste und Fähigkeiten zentral registrieren.", status: "New" },
+    { href: "/app/agents", number: "02", name: "Agentenverwaltung", detail: "Agentenrollen und Fähigkeiten speichern. Eine eigenständige Agentenausführung ist noch nicht aktiviert.", status: "Registry" },
+    { href: "/app/workflows", number: "03", name: "Workflow Studio", detail: "Prozessdefinitionen als Entwurf anlegen und verwalten. Eine automatische Workflow-Ausführung folgt später.", status: "Draft" },
+    { href: "/app/plugins", number: "04", name: "Plugin Studio", detail: "Verfügbare Integrationen ansehen und vormerken. Externe Verbindungen sind noch nicht aktiv.", status: "Catalog" },
     { href: "/app/models", number: "05", name: "KI-Modellverwaltung", detail: "Provider verbinden, Modelle auswählen und Verbindungen testen.", status: "Model Hub" },
   ];
 
@@ -55,7 +55,7 @@ async function WorkspaceContent() {
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {["Understand","Strategize","Orchestrate","Adapt","Verify"].map((step,index)=><div key={step} className="rounded-xl border border-violet-300/15 bg-[#090619]/75 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"><span className="text-xs text-violet-300/75">0{index+1}</span><p className="mt-2 font-semibold">{step}</p></div>)}
         </div>
-        <p className="mt-5 text-sm leading-relaxed text-violet-100/60">Missionen, Agenten, Workflows und Plugin-Registrierungen werden persistent gespeichert. Der Model Hub bereitet den kontrollierten Zugriff auf externe KI-Modelle vor. Die automatische Modellwahl und adaptive Missionsausführung folgen darauf aufbauend.</p>
+        <p className="mt-5 text-sm leading-relaxed text-violet-100/60">Missionen werden über die Hintergrundwarteschlange ausgeführt und mit ihren Arbeitsschritten gespeichert. Agentenrollen, Workflow-Entwürfe und Plugin-Registrierungen lassen sich verwalten; ihre eigenständige Ausführung bzw. externe Verbindung ist noch nicht freigeschaltet. Der Modellzugang nutzt aktuell OpenRouter mit kostenloser Modellauswahl.</p>
       </section>
     </div>
   </main>;
