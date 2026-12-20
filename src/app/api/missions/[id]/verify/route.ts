@@ -153,7 +153,7 @@ export async function POST(
     const verification = {
       status: "model_reviewed",
       method: "model-assisted source comparison",
-      model: freeModel.id,
+      model: completion.model,
       reviewed_at: new Date().toISOString(),
       summary: review.data.summary,
       findings: review.data.findings,
@@ -177,7 +177,7 @@ export async function POST(
       mission_id: mission.id,
       user_id: user.id,
       event_type: "mission.step.reviewed",
-      payload: { step_id: step.id, model: freeModel.id, findings: review.data.findings.length },
+      payload: { step_id: step.id, model: completion.model, findings: review.data.findings.length },
     });
 
     return NextResponse.json({
