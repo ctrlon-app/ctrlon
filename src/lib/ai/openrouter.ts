@@ -202,7 +202,7 @@ export async function createFreeOpenRouterCompletion(input: {
   validateContent?: (content: string) => boolean;
   fallbackModels?: string[];
 }) {
-  const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text"]);
+  const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text", "invalid_structured_output"]);
   const models = [...new Set([input.preferredModel, ...(input.fallbackModels ?? []), "openrouter/free"])];
   let lastError: unknown;
 
@@ -215,7 +215,7 @@ export async function createFreeOpenRouterCompletion(input: {
       responseFormat: input.responseFormat,
     });
     if (input.validateContent && !input.validateContent(completion.content)) {
-      throw new AIProviderError("Das kostenlose Modell lieferte kein gültiges strukturiertes Ergebnis.", 502, "invalid_model_response");
+      throw new AIProviderError("Das kostenlose Modell lieferte kein gültiges strukturiertes Ergebnis.", 502, "invalid_structured_output");
     }
     return completion;
   };
