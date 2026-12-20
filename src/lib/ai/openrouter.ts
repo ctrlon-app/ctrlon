@@ -67,7 +67,7 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   // One bounded catalogue request discovers several currently available free endpoints.
-  // Every candidate is checked for zero pricing, text I/O and JSON response support.
+  // Every candidate is checked for zero pricing and text input/output support.
   const catalog = await listOpenRouterModels(undefined, 7000).catch(() => []);
   const verifiedModels = catalog.filter((model) => {
     const prompt = Number(model.pricing?.prompt);
@@ -75,8 +75,7 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     return Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
       && (model.architecture?.input_modalities?.includes("text") ?? false)
-      && (model.architecture?.output_modalities?.includes("text") ?? false)
-      ;
+      && (model.architecture?.output_modalities?.includes("text") ?? false);
   }).slice(0, 3);
 
   if (verifiedModels.length > 0) {
