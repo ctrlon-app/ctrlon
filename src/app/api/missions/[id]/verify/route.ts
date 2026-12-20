@@ -121,6 +121,7 @@ export async function POST(
 
     const completion = await createFreeOpenRouterCompletion({
       preferredModel: freeModel.id,
+      fallbackModels: freeModel.fallbackModels,
       maxTokens: 2200,
       responseFormat: "json_object",
       validateContent: (content) => { try { return reviewSchema.safeParse(parseJson(content)).success; } catch { return false; } },
