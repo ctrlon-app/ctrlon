@@ -125,7 +125,7 @@ Der vorhandene Stack und die bestehenden Funktionen bleiben die Grundlage. Es wi
 
 - Authentifizierter Workspace und Supabase-Anbindung.
 - Missionserstellung, Planung und Mission Studio.
-- Modellkatalog und verifizierte Free-Model-Auswahl über OpenRouter.
+- Modellkatalog und verifizierte Free-Model-Auswahl über OpenRouter. Missionen nutzen ausschließlich kostenlose Textmodelle, prüfen strukturierte Ausgaben und wechseln bei Providerfehlern zu weiteren verifizierten Free-Endpunkten. Wenn kein Free-Endpunkt verfügbar ist, wird die Mission mit einem sichtbaren, manuell erneut ausführbaren Fehler beendet.
 - Tavily-Rechercheadapter.
 - Analyse- und Entwurfsschritte.
 - Quellenprüfpfad und Abschlussberichtssynthese.
@@ -211,7 +211,8 @@ Abnahmekriterien:
 - Deutsche Sprache durch alle Planungs-, Ausführungs- und Berichtsschritte.
 - Aktuelle Zeitangaben werden dynamisch abgeleitet; kein statischer veralteter Zeitraum.
 - Produktionsmission kann nach Browser-Schließen fortgesetzt werden.
-- Tests decken Duplikate, Timeout, Worker-Ausfall und Retry ab.
+- Tests decken Duplikate, Timeout, Worker-Ausfall, Retry und terminale Teilabschlüsse ab.
+- Modellaufrufe sind zeitlich begrenzt; Missionssprache und aktuelles Datum werden vom ursprünglichen Auftrag bis in Recherche, Analyse und Bericht weitergegeben.
 
 ### Phase 1 – Ein überzeugender Kern-Use-Case
 
