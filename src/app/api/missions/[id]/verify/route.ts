@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
+import { AIProviderError, createFreeOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
 
 const requestSchema = z.object({ stepId: z.string().uuid() });
 const LEASE_DURATION_MS = 90_000;
@@ -119,8 +119,8 @@ export async function POST(
       })),
     };
 
-    const completion = await createOpenRouterCompletion({
-      model: freeModel.id,
+    const completion = await createFreeOpenRouterCompletion({
+      preferredModel: freeModel.id,
       maxTokens: 2200,
       responseFormat: "json_object",
       messages: [
@@ -153,7 +153,7 @@ export async function POST(
     const verification = {
       status: "model_reviewed",
       method: "model-assisted source comparison",
-      model: freeModel.id,
+      model: completion.model,
       reviewed_at: new Date().toISOString(),
       summary: review.data.summary,
       findings: review.data.findings,
@@ -177,7 +177,7 @@ export async function POST(
       mission_id: mission.id,
       user_id: user.id,
       event_type: "mission.step.reviewed",
-      payload: { step_id: step.id, model: freeModel.id, findings: review.data.findings.length },
+      payload: { step_id: step.id, model: completion.model, findings: review.data.findings.length },
     });
 
     return NextResponse.json({
