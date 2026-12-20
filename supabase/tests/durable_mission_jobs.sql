@@ -177,7 +177,7 @@ select public.enqueue_mission_job('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 reset role;
 
 set role service_role;
-do $
+do $partial$
 declare
   j public.mission_jobs%rowtype;
 begin
@@ -193,7 +193,7 @@ begin
   ) then
     raise exception 'partial mission result was not acknowledged as terminal';
   end if;
-end $;
+end $partial$;
 reset role;
 
 -- Worker-only RPCs are not executable by browser roles.
