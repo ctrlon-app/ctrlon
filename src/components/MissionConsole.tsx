@@ -19,7 +19,7 @@ type Mission = {
     description: string;
     status: string;
     input?: { kind?: "research" | "analysis" | "draft"; expected_output?: string };
-    verification?: { method?: string; status?: string; summary?: string; findings?: Array<{ claim: string; assessment: string; evidence: string; sourceUrls: string[] }>; limitations?: string[]; independent_verification?: boolean };
+    verification?: { method?: string; status?: string; summary?: string; findings?: Array<{ claim: string; assessment: string; evidence: string; sourceUrls: string[] }>; limitations?: string[]; independent_verification?: boolean; last_error?: string; last_error_message?: string; retryable?: boolean };
     output?: { research?: {
       provider: string;
       query: string;
@@ -308,6 +308,7 @@ export default function MissionConsole() {
                     {step.output.execution.limitations?.length ? <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-amber-200/70">{step.output.execution.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul> : null}
                   </div> : null}
                   {step.verification?.method ? <p className="mt-1 text-xs text-violet-100/40">Prüfung: {step.verification.method}</p> : null}
+                  {step.verification?.last_error_message ? <p role="status" className="mt-2 rounded-lg border border-rose-300/15 bg-rose-300/5 p-3 text-xs leading-5 text-rose-100/75">Letzter Ausführungsfehler: {step.verification.last_error_message}</p> : null}
                   {step.output?.research ? <div className="mt-3 space-y-2 border-t border-violet-300/10 pt-3">
                     <p className="text-xs font-semibold uppercase tracking-wider text-violet-300/70">Recherche · {step.output.research.results.length} Quellen</p>
                     {step.output.research.results.map((result, index) => <div key={result.url + index} className="text-sm">
