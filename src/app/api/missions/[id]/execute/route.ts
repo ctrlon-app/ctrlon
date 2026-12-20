@@ -142,7 +142,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           preferredModel: model.id,
           fallbackModels: model.fallbackModels,
           maxTokens: 2200,
-          responseFormat: "json_object",
           validateContent: (content) => { try { return artifactSchema.safeParse(parseJson(content)).success; } catch { return false; } },
           messages: stepMessages,
         });
