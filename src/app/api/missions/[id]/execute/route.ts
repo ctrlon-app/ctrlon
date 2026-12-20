@@ -363,6 +363,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         attempt_count: Number(oldLease.attempt_count ?? 0) + 1,
         last_attempt_at: now.toISOString(),
         last_error: errorCode,
+        last_error_message: caught instanceof Error ? caught.message.slice(0, 500) : "Unbekannter Berichtfehler",
         retryable,
       },
     }).eq("id", mission.id).eq("user_id", userId).contains("verification", { execution_lease: leaseToken });
