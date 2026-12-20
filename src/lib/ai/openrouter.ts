@@ -82,7 +82,9 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   const isVerifiedTextFreeModel = (model: OpenRouterModel) => {
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
-    return model.id.toLowerCase().endsWith(":free")
+    const id = model.id.toLowerCase();
+    const nonGenerative = /toolcall|decider|raven|span|embedding|rerank|image|video|audio|speech|tts|whisper|lyria/i.test(id + " " + model.name.toLowerCase());
+    return id.endsWith(":free") && !nonGenerative
       && Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
       && (model.architecture?.input_modalities?.includes("text") ?? false)
@@ -243,7 +245,7 @@ export async function createFreeOpenRouterCompletion(input: {
       messages: input.messages,
       maxTokens: model === "openrouter/free" ? Math.min(input.maxTokens ?? 1200, 1200) : input.maxTokens,
       reasoningEffort: includeReasoning ? input.reasoningEffort : undefined,
-      responseFormat: model === "openrouter/free" ? undefined : input.responseFormat,
+      responseFormat: undefined,
     });
     if (input.validateContent && !input.validateContent(completion.content)) {
       throw new AIProviderError("Das kostenlose Modell lieferte kein gültiges strukturiertes Ergebnis.", 502, "invalid_structured_output");
