@@ -64,7 +64,6 @@ export async function POST(
       preferredModel: freeModel.id,
       fallbackModels: freeModel.fallbackModels,
       maxTokens: 2200,
-      responseFormat: "json_object",
       validateContent: (content) => { try { return planSchema.safeParse(parseModelJson(content)).success; } catch { return false; } },
       messages: [
         {
