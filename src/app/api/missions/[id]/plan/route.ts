@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { AIProviderError, createOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
+import { AIProviderError, createFreeOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
 
 const planSchema = z.object({
   successCriteria: z.array(z.string().trim().min(1).max(400)).min(2).max(6),
@@ -59,8 +59,8 @@ export async function POST(
   try {
     const freeModel = await getVerifiedFreeChatModel();
 
-    const completion = await createOpenRouterCompletion({
-      model: freeModel.id,
+    const completion = await createFreeOpenRouterCompletion({
+      preferredModel: freeModel.id,
       maxTokens: 2200,
       reasoningEffort: "low",
       responseFormat: "json_object",
