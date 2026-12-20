@@ -151,6 +151,44 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     endpoints: ["/api/v1/chat/completions"],
   };
 }
+export type OpenRouterKeyUsage = {
+  isFreeTier?: boolean;
+  freeModelDailyRequests?: { used: number; limit: number; remaining: number };
+  limit?: number | null;
+  limitRemaining?: number | null;
+  limitReset?: string | null;
+};
+
+export async function getOpenRouterKeyUsage(): Promise<OpenRouterKeyUsage | null> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return null;
+  const response = await fetch(`${OPENROUTER_API_URL}/key`, {
+    headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(4000),
+  });
+  const payload = await response.json().catch(() => null) as {
+    data?: {
+      is_free_tier?: boolean;
+      free_model_daily_requests?: { used?: number; limit?: number; remaining?: number };
+      limit?: number | null;
+      limit_remaining?: number | null;
+      limit_reset?: string | null;
+    };
+  } | null;
+  if (!response.ok || !payload?.data) throw new Error("OpenRouter-Key-Metadaten konnten nicht geladen werden.");
+  const daily = payload.data.free_model_daily_requests;
+  return {
+    isFreeTier: payload.data.is_free_tier,
+    freeModelDailyRequests: daily && typeof daily.used === "number" && typeof daily.limit === "number" && typeof daily.remaining === "number"
+      ? { used: daily.used, limit: daily.limit, remaining: daily.remaining }
+      : undefined,
+    limit: payload.data.limit,
+    limitRemaining: payload.data.limit_remaining,
+    limitReset: payload.data.limit_reset,
+  };
+}
+
 export async function createOpenRouterCompletion(input: {
   model: string;
   messages: ChatMessage[];
@@ -199,8 +237,9 @@ export async function createOpenRouterCompletion(input: {
       ? error.metadata as Record<string, unknown>
       : {};
     const provider = typeof metadata.provider_name === "string" ? metadata.provider_name : undefined;
-    const providerCode = typeof metadata.provider_error_code === "string" || typeof metadata.provider_error_code === "number"
-      ? String(metadata.provider_error_code)
+    const rawProviderCode = metadata.provider_error_code ?? metadata.provider_code;
+    const providerCode = typeof rawProviderCode === "string" || typeof rawProviderCode === "number"
+      ? String(rawProviderCode)
       : typeof error.code === "string" || typeof error.code === "number"
         ? String(error.code)
         : undefined;
@@ -214,16 +253,36 @@ export async function createOpenRouterCompletion(input: {
     return [provider, message, providerCode ? "provider_code=" + providerCode : undefined, raw].filter(Boolean).join(" | ").slice(0, 500);
   };
 
+  const classifyRateLimit = async (errorValue: unknown, fallback: string, httpStatus: number) => {
+    const error = errorValue && typeof errorValue === "object" ? errorValue as Record<string, unknown> : {};
+    const metadata = error.metadata && typeof error.metadata === "object" ? error.metadata as Record<string, unknown> : {};
+    const message = describeProviderError(errorValue, fallback);
+    const providerName = typeof metadata.provider_name === "string" ? metadata.provider_name : undefined;
+    const errorCode = typeof error.code === "number" ? error.code : Number(error.code);
+    const freeDailyLimit = message.toLowerCase().includes("free-models-per-day")
+      || (!providerName && metadata.error_type === "rate_limit_exceeded" && response.headers.has("x-ratelimit-limit"));
+    if (freeDailyLimit) {
+      const usage = await getOpenRouterKeyUsage().catch(() => null);
+      const daily = usage?.freeModelDailyRequests;
+      const usageText = daily
+        ? ` OpenRouter-Zähler: ${daily.used}/${daily.limit}, verbleibend ${daily.remaining}.`
+        : "";
+      return new AIProviderError(message + usageText, 429, "free_model_daily_limit_reached");
+    }
+    const providerRateLimited = httpStatus === 429 || errorCode === 429;
+    return new AIProviderError(message, providerRateLimited ? 429 : 502, providerRateLimited ? "provider_rate_limited" : "provider_request_failed");
+  };
+
   if (!response.ok) {
     const errorValue = payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
-    const providerMessage = describeProviderError(errorValue, "Die Modellanfrage ist fehlgeschlagen (HTTP " + response.status + ").");
-    const status = response.status === 401 ? 502 : response.status;
-    throw new AIProviderError(providerMessage, status, response.status === 401 ? "provider_auth_failed" : "provider_request_failed");
+    if (response.status === 401) {
+      throw new AIProviderError(describeProviderError(errorValue, "OpenRouter-Authentifizierung fehlgeschlagen."), 502, "provider_auth_failed");
+    }
+    throw await classifyRateLimit(errorValue, "Die Modellanfrage ist fehlgeschlagen (HTTP " + response.status + ").", response.status);
   }
 
   if (payload && typeof payload === "object" && "error" in payload) {
-    const message = describeProviderError(payload.error, "OpenRouter meldete einen Modellfehler.");
-    throw new AIProviderError(message, 502, "provider_request_failed");
+    throw await classifyRateLimit(payload.error, "OpenRouter meldete einen Modellfehler.", response.status);
   }
 
   if (!payload || typeof payload !== "object" || !("choices" in payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
@@ -242,7 +301,7 @@ export async function createOpenRouterCompletion(input: {
   const root = payload as Record<string, unknown>;
   const firstChoice = (root.choices as unknown[])[0] as Record<string, unknown>;
   if (firstChoice?.error) {
-    throw new AIProviderError(describeProviderError(firstChoice.error, "OpenRouter meldete einen Fehler in der Modellantwort."), 502, "provider_request_failed");
+    throw await classifyRateLimit(firstChoice.error, "OpenRouter meldete einen Fehler in der Modellantwort.", response.status);
   }
   const message = firstChoice?.message && typeof firstChoice.message === "object"
     ? firstChoice.message as Record<string, unknown>
@@ -322,7 +381,7 @@ export async function createFreeOpenRouterCompletion(input: {
     try {
       return await requestCompletion(model, true);
     } catch (error) {
-      if (!(error instanceof AIProviderError) || error.code === "provider_auth_failed" || error.code === "provider_not_configured") throw error;
+      if (!(error instanceof AIProviderError) || error.code === "provider_auth_failed" || error.code === "provider_not_configured" || error.code === "free_model_daily_limit_reached") throw error;
       lastError = error;
       failures.push(model + ": " + error.code + " " + error.message.slice(0, 140));
       if ((input.reasoningEffort || model === "openrouter/free") && fallbackCodes.has(error.code)) {
