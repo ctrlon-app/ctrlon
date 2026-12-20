@@ -168,7 +168,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         const { count, error: countError } = await supabase.from("mission_events").select("id", { count: "exact", head: true }).eq("mission_id", mission.id).eq("event_type", "research.search.completed");
         if (countError) throw new Error("Das Recherchebudget konnte nicht geprüft werden.");
         if ((count ?? 0) >= 10) throw new ResearchProviderError("Das interne Limit von zehn Suchanfragen pro Mission wurde erreicht.", 429, "mission_research_limit_reached");
-        const query = [mission.title, step.title, step.description, mission.goal.slice(0, 180)].join(" ").replace(/\s+/g, " ").trim().slice(0, 500);
+        const queryParts = [step.title, step.description, mission.goal]
+          .map((part) => part.replace(/\s+/g, " ").trim())
+          .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index);
+        const freshnessHint = /aktuell|neueste|neuesten|heute|recent|latest|current/i.test(mission.goal)
+          ? " aktuelle Entwicklungen Stand " + missionCurrentDate
+          : "";
+        const query = (queryParts.join(" ") + freshnessHint).trim().slice(0, 500);
         const found = await searchTavily(query);
         const { data: saved, error: saveError } = await supabase.from("mission_steps").update({ status: "ready", output: { ...output, research: found }, verification: { status: "pending", method: "model-assisted source comparison", attempt_count: Number(verification.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString() } })
           .eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken }).select("id").maybeSingle();
