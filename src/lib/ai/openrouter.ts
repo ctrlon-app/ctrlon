@@ -224,6 +224,7 @@ export async function createFreeOpenRouterCompletion(input: {
   reasoningEffort?: "low" | "medium" | "high";
   responseFormat?: "json_object";
   validateContent?: (content: string) => boolean;
+  fallbackModels?: string[];
 }) {
   const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text"]);
   const models = [...new Set([input.preferredModel, ...(input.fallbackModels ?? []), "openrouter/free"])];
