@@ -26,6 +26,17 @@ create table public.missions (
 );
 grant all on public.missions to service_role;
 
+create table public.mission_steps (
+  id uuid primary key default gen_random_uuid(),
+  mission_id uuid not null references public.missions(id) on delete cascade,
+  status text not null,
+  output jsonb,
+  verification jsonb,
+  started_at timestamptz,
+  completed_at timestamptz
+);
+grant all on public.mission_steps to service_role;
+
 create table public.mission_events (
   id uuid primary key default gen_random_uuid(),
   mission_id uuid not null references public.missions(id) on delete cascade,
@@ -231,6 +242,37 @@ begin
   end if;
 end $provider$;
 reset role;
+
+insert into public.mission_steps(mission_id,status,output,verification)
+values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','failed','{}'::jsonb,
+  '{"status":"failed","attempt_count":3,"last_error":"free_model_unavailable","retryable":false}'::jsonb);
+
+-- Manual retry is allowed after a terminal model outage and resets only failed
+-- steps, while retaining already completed research results.
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.enqueue_mission_job('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+reset role;
+
+do $manual_retry$
+begin
+  if not exists (
+    select 1 from public.mission_jobs
+    where mission_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+      and status='queued'
+  ) then
+    raise exception 'manual retry did not create a fresh job';
+  end if;
+  if not exists (
+    select 1 from public.mission_steps
+    where mission_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+      and status='pending'
+      and verification->>'attempt_count'='0'
+      and verification->>'last_error' is null
+  ) then
+    raise exception 'manual retry did not reset the failed step state';
+  end if;
+end $manual_retry$;
 
 -- Worker-only RPCs are not executable by browser roles.
 do $$
