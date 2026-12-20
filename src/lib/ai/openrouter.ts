@@ -206,7 +206,7 @@ export async function createFreeOpenRouterCompletion(input: {
   reasoningEffort?: "low" | "medium" | "high";
   responseFormat?: "json_object";
 }) {
-  const noTextCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text"]);
+  const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text", "invalid_model_response", "completion_truncated"]);
   const models = [...new Set([input.preferredModel, "openrouter/free"])];
   let lastError: unknown;
 
@@ -220,7 +220,7 @@ export async function createFreeOpenRouterCompletion(input: {
         responseFormat: input.responseFormat,
       });
     } catch (error) {
-      if (!(error instanceof AIProviderError) || !noTextCodes.has(error.code)) throw error;
+      if (!(error instanceof AIProviderError) || (!fallbackCodes.has(error.code) && error.status < 500 && error.status !== 429)) throw error;
       lastError = error;
       if (input.reasoningEffort) {
         try {
@@ -231,7 +231,7 @@ export async function createFreeOpenRouterCompletion(input: {
             responseFormat: input.responseFormat,
           });
         } catch (retryError) {
-          if (!(retryError instanceof AIProviderError) || !noTextCodes.has(retryError.code)) throw retryError;
+          if (!(retryError instanceof AIProviderError) || (!fallbackCodes.has(retryError.code) && retryError.status < 500 && retryError.status !== 429)) throw retryError;
           lastError = retryError;
         }
       }
