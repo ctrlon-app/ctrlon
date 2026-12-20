@@ -67,11 +67,10 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   const preferredQueries = [
+    "recursive/flint-v1.1",
+    "liquid/lfm-3-1.7b",
     "nemotron-3-ultra-550b-a55b",
-    "gemma-4-31b-it",
     "glm-5.3",
-    "nemotron-3.5-lightning",
-    "gemma-4-26b-a4b-it",
     "nemotron-3.5-super-vl",
   ];
   const [catalog, ...lookups] = await Promise.all([
@@ -94,16 +93,15 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
 
   const byId = new Map(allCatalog.filter(isVerifiedTextFreeModel).map((model) => [model.id, model]));
   const preferredIds = [
+    "recursive/flint-v1.1:free",
+    "liquid/lfm-3-1.7b:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "google/gemma-4-31b-it:free",
     "z-ai/glm-5.3:free",
-    "nvidia/nemotron-3.5-lightning:free",
-    "google/gemma-4-26b-a4b-it:free",
     "nvidia/nemotron-3.5-super-vl:free",
   ];
   const preferred = preferredIds.map((id) => byId.get(id)).filter((model): model is OpenRouterModel => Boolean(model));
   const additional = allCatalog.filter(isVerifiedTextFreeModel).filter((model) => !preferredIds.includes(model.id));
-  const verifiedModels = [...preferred, ...additional].slice(0, 4);
+  const verifiedModels = [...preferred, ...additional].slice(0, 5);
 
   if (verifiedModels.length > 0) {
     return { ...verifiedModels[0], fallbackModels: verifiedModels.slice(1).map((model) => model.id) };
