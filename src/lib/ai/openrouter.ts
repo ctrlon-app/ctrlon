@@ -165,8 +165,15 @@ export async function createOpenRouterCompletion(input: {
     const provider = typeof metadata.provider_name === "string" ? metadata.provider_name : undefined;
     const providerCode = typeof metadata.provider_error_code === "string" || typeof metadata.provider_error_code === "number"
       ? String(metadata.provider_error_code)
-      : undefined;
-    const raw = typeof metadata.raw === "string" ? metadata.raw.slice(0, 220) : undefined;
+      : typeof error.code === "string" || typeof error.code === "number"
+        ? String(error.code)
+        : undefined;
+    const rawValue = metadata.raw;
+    const raw = typeof rawValue === "string"
+      ? rawValue.slice(0, 220)
+      : rawValue && typeof rawValue === "object"
+        ? JSON.stringify(rawValue).slice(0, 220)
+        : undefined;
     const message = typeof error.message === "string" ? error.message.slice(0, 220) : fallback;
     return [provider, message, providerCode ? "provider_code=" + providerCode : undefined, raw].filter(Boolean).join(" | ").slice(0, 500);
   };
