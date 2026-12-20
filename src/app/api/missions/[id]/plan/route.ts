@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-
-export const maxDuration = 40;
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { AIProviderError, createFreeOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
+
+export const maxDuration = 40;
 
 const planSchema = z.object({
   successCriteria: z.array(z.string().trim().min(1).max(400)).min(2).max(6),
