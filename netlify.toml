@@ -1,0 +1,4 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  ignore = "node ./scripts/netlify-ignore-build.mjs"
