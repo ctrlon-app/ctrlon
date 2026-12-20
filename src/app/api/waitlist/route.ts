@@ -11,6 +11,7 @@ type WaitlistRequest = {
   interest?: unknown;
   interests?: unknown;
   consent?: unknown;
+  website?: unknown;
 };
 
 function getClient() {
@@ -25,24 +26,6 @@ function getClient() {
   return createClient(url, key, {
     auth: { persistSession: false },
   });
-}
-
-export async function GET() {
-  const supabase = getClient();
-
-  if (!supabase) {
-    return NextResponse.json({ count: 0 });
-  }
-
-  const { count, error } = await supabase
-    .from("waitlist")
-    .select("*", { count: "exact", head: true });
-
-  if (error) {
-    console.error("SUPABASE COUNT ERROR:", error);
-  }
-
-  return NextResponse.json({ count: count ?? 0 });
 }
 
 export async function POST(request: Request) {
@@ -77,6 +60,11 @@ export async function POST(request: Request) {
       { error: "Ungültige Anfrage." },
       { status: 400 }
     );
+  }
+
+  // Honeypot: silently accept bot submissions without storing or mailing them.
+  if (typeof body.website === "string" && body.website.trim().length > 0) {
+    return NextResponse.json({ ok: true, message: "Geschafft! Du stehst auf der Warteliste." });
   }
 
   const email =
@@ -129,6 +117,7 @@ export async function POST(request: Request) {
     if (error.code === "23505") {
       return NextResponse.json({
         ok: true,
+        already: true,
         message: "Du stehst bereits auf der Warteliste.",
       });
     }
