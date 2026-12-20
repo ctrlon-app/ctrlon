@@ -9,6 +9,7 @@ export type OpenRouterModel = {
   architecture?: { modality?: string; input_modalities?: string[]; output_modalities?: string[] };
   supported_parameters?: string[];
   endpoints?: string[];
+  fallbackModels?: string[];
 };
 
 export type ChatMessage = {
@@ -76,6 +77,7 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     candidates.map((id) => listOpenRouterModels(id, 7000)),
   );
 
+  const verifiedModels: OpenRouterModel[] = [];
   for (let index = 0; index < candidates.length; index += 1) {
     const lookup = lookups[index];
     if (lookup.status !== "fulfilled") continue;
@@ -95,7 +97,11 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
       && prompt === 0 && completion === 0
       && hasTextInput && hasTextOutput
       && (model.supported_parameters?.includes("response_format") ?? false)
-    ) return model;
+    ) verifiedModels.push(model);
+  }
+
+  if (verifiedModels.length > 0) {
+    return { ...verifiedModels[0], fallbackModels: verifiedModels.slice(1).map((model) => model.id) };
   }
 
   // OpenRouter documents this router as a zero-priced route that selects
@@ -117,6 +123,7 @@ export async function createOpenRouterCompletion(input: {
   reasoningEffort?: "low" | "medium" | "high";
   responseFormat?: "json_object";
   validateContent?: (content: string) => boolean;
+  fallbackModels?: string[];
 }) {
   const apiKey = getApiKey();
   let response: Response;
@@ -138,7 +145,7 @@ export async function createOpenRouterCompletion(input: {
       ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
     });
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "TimeoutError";
@@ -219,7 +226,7 @@ export async function createFreeOpenRouterCompletion(input: {
   validateContent?: (content: string) => boolean;
 }) {
   const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text"]);
-  const models = [...new Set([input.preferredModel, "openrouter/free"])];
+  const models = [...new Set([input.preferredModel, ...(input.fallbackModels ?? []), "openrouter/free"])];
   let lastError: unknown;
 
   const requestCompletion = async (model: string, includeReasoning: boolean) => {
