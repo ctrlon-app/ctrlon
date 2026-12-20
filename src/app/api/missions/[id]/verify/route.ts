@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-
-export const maxDuration = 40;
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { AIProviderError, createFreeOpenRouterCompletion, getVerifiedFreeChatModel } from "@/lib/ai/openrouter";
+
+export const maxDuration = 40;
 
 const requestSchema = z.object({ stepId: z.string().uuid() });
 const LEASE_DURATION_MS = 90_000;
