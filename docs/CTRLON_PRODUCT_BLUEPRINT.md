@@ -327,3 +327,59 @@ CTRLON V1 gilt erst als abnahmefähig, wenn:
 6. Erst danach weitere externe Integrationen und Monetarisierung produktiv schalten.
 
 **Leitentscheidung:** Eine zuverlässige Mission, die ein echtes Problem löst, ist wertvoller als zehn unvollständige Agenten-Demos. Die langfristige Plattform bleibt breit; der erste kommerzielle Beweis ist ein verlässlicher digitaler Mitarbeiter für wiederkehrende Wissensarbeit.
+
+
+## 13. Wettbewerbsbild und Positionierung
+
+Recherche-Stichtag: 20. Dezember 2026. Die folgende Einordnung basiert auf öffentlich verfügbaren Produktdarstellungen der Anbieter. Anbieterbeschreibungen sind keine unabhängigen Leistungsnachweise.
+
+| Anbieter | Sichtbarer Schwerpunkt | Konsequenz für CTRLON |
+|---|---|---|
+| Camunda | Enterprise-Prozessorchestrierung für Agenten, Menschen und Systeme; Governance, Tests, Audit und dauerhafte Ausführung | CTRLON sollte nicht versuchen, kurzfristig eine BPMN-Enterprise-Suite nachzubauen. Zuverlässige Ausführung und Kontrollen sind trotzdem Pflicht. |
+| Moxo | Agentic Orchestration mit menschlichen Freigaben, Agenten verschiedener Plattformen, Kostenlimits und Audit | Freigaben, Zuständigkeiten und Audit sind bereits erwartete Produktmerkmale, keine alleinige Differenzierung. |
+| Orq.ai | Entwicklerplattform mit Agent Runtime, Model Gateway, Evaluation, Observability und Modellwahl | CTRLON muss sich klar vom reinen Entwickler- und LLMOps-Produkt abgrenzen. |
+| Decisions | Visueller Agenten- und Workflowbau mit Rules Engine, Approval und Decision History | Regeln und Protokollierung gehören in die Produktgrundlage. |
+| Lindy / Relevance AI / Zapier Agents | Schneller Aufbau spezialisierter Assistenten und Automationen für konkrete Aufgaben | Der Einstieg muss einfacher und unmittelbar nützlich sein als ein komplexer Agentenbaukasten. |
+
+Quellen:
+- Camunda Agent Orchestration: https://camunda.com/orchestrate/agents/
+- Moxo Agentic Orchestration: https://www.moxo.com/agentic-orchestration
+- Orq.ai AI Gateway und Agent Runtime: https://orq.ai/solutions/saas
+- Decisions AI Agent Platform: https://decisions.com/featured-ai
+- Lindy Marktüberblick: https://www.lindy.ai/blog/best-ai-agents
+
+### Positionierungsentscheidung
+
+CTRLON tritt nicht als Enterprise-Prozessengine und nicht als No-Code-Agenten-Baukasten an.
+
+Der Einstieg ist ein **persönlicher KI-Arbeitsraum für Menschen, Selbstständige und kleine Teams**:
+
+- Ein Ziel statt vieler einzelner Chats.
+- Ein fortbestehender Missionskontext statt isolierter Prompt-Verläufe.
+- Modellwahl nach Aufgabe, Verfügbarkeit, Qualität und Kosten.
+- Free-first und BYOK als glaubwürdiger Kostenvorteil.
+- Sichtbarer Fortschritt und wiederverwendbare Ergebnisse.
+- Kontrollierte Autonomie statt unbeschränkter Agentenrechte.
+
+Die langfristige Vision bleibt eine zentrale Plattform für Personal, Business, Professional und Research. Der Markteintritt sollte mit drei Aufgaben beginnen, die häufig vorkommen und deren Ergebnis der Nutzer unmittelbar bewerten kann:
+
+1. Recherche- und Marktbrief mit Quellen.
+2. Dokumenten- und Informationsanalyse.
+3. Wiederkehrende Berichte und strukturierte Entwürfe.
+
+### Wettbewerbsvorteil, den CTRLON erst beweisen muss
+
+Ein tragfähiger Vorteil entsteht nicht durch die Anzahl gelisteter Modelle oder Plugins. Er entsteht, wenn CTRLON wiederholt bessere Gesamtergebnisse liefert, weil es Kontext, Regeln, Quellen, Arbeitsstand und Qualitätsfeedback zusammenführt.
+
+Dafür sind folgende Produktkennzahlen wichtiger als die Anzahl der Agenten:
+
+- Anteil erfolgreich abgeschlossener Missionen.
+- Zeit bis zum ersten brauchbaren Ergebnis.
+- Anteil der Missionen, die ohne manuelle Wiederherstellung fortgesetzt werden.
+- Kosten pro erfolgreich abgeschlossener Mission.
+- Wiederverwendungsrate gespeicherter Arbeitsweisen.
+- Anteil der Nutzer, die innerhalb von 7 und 30 Tagen zurückkehren.
+
+### Konsequenz für die Roadmap
+
+Die nächsten Investitionen gehen in Zuverlässigkeit, Mission Memory, nachvollziehbare Modellwahl und einen einzigen sicheren End-to-End-Connector. Ein Marktplatz, eine breite Plugin-Liste oder komplexe Agentenschwärme werden erst dann priorisiert, wenn wiederholte Nutzung und Zahlungsbereitschaft des Kernprodukts nachgewiesen sind.
