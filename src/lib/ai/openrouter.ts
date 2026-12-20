@@ -116,6 +116,7 @@ export async function createOpenRouterCompletion(input: {
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high";
   responseFormat?: "json_object";
+  validateContent?: (content: string) => boolean;
 }) {
   const apiKey = getApiKey();
   const response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
@@ -205,31 +206,35 @@ export async function createFreeOpenRouterCompletion(input: {
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high";
   responseFormat?: "json_object";
+  validateContent?: (content: string) => boolean;
 }) {
   const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text", "invalid_model_response", "completion_truncated"]);
   const models = [...new Set([input.preferredModel, "openrouter/free"])];
   let lastError: unknown;
 
+  const requestCompletion = async (model: string, includeReasoning: boolean) => {
+    const completion = await createOpenRouterCompletion({
+      model,
+      messages: input.messages,
+      maxTokens: input.maxTokens,
+      reasoningEffort: includeReasoning ? input.reasoningEffort : undefined,
+      responseFormat: input.responseFormat,
+    });
+    if (input.validateContent && !input.validateContent(completion.content)) {
+      throw new AIProviderError("Das kostenlose Modell lieferte kein gültiges strukturiertes Ergebnis.", 502, "invalid_model_response");
+    }
+    return completion;
+  };
+
   for (const model of models) {
     try {
-      return await createOpenRouterCompletion({
-        model,
-        messages: input.messages,
-        maxTokens: input.maxTokens,
-        reasoningEffort: input.reasoningEffort,
-        responseFormat: input.responseFormat,
-      });
+      return await requestCompletion(model, true);
     } catch (error) {
       if (!(error instanceof AIProviderError) || (!fallbackCodes.has(error.code) && error.status < 500 && error.status !== 429)) throw error;
       lastError = error;
       if (input.reasoningEffort) {
         try {
-          return await createOpenRouterCompletion({
-            model,
-            messages: input.messages,
-            maxTokens: input.maxTokens,
-            responseFormat: input.responseFormat,
-          });
+          return await requestCompletion(model, false);
         } catch (retryError) {
           if (!(retryError instanceof AIProviderError) || (!fallbackCodes.has(retryError.code) && retryError.status < 500 && retryError.status !== 429)) throw retryError;
           lastError = retryError;
