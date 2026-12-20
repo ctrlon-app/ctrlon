@@ -227,11 +227,23 @@ export async function createOpenRouterCompletion(input: {
   }
 
   if (!payload || typeof payload !== "object" || !("choices" in payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
-    throw new AIProviderError("OpenRouter lieferte keine Chat-Choice für Modell " + input.model + ".", 502, "invalid_model_response");
+    const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+    const responseId = typeof root.id === "string" ? root.id : response.headers.get("x-generation-id") ?? undefined;
+    const responseModel = typeof root.model === "string" ? root.model : input.model;
+    const responseKeys = Object.keys(root).slice(0, 12).join(",");
+    throw new AIProviderError(
+      "OpenRouter lieferte keine Chat-Choice (HTTP " + response.status + ", response_model=" + responseModel
+        + ", generation_id=" + (responseId ?? "unbekannt") + ", payload_keys=" + (responseKeys || "keine") + ").",
+      502,
+      "invalid_model_response",
+    );
   }
 
   const root = payload as Record<string, unknown>;
   const firstChoice = (root.choices as unknown[])[0] as Record<string, unknown>;
+  if (firstChoice?.error) {
+    throw new AIProviderError(describeProviderError(firstChoice.error, "OpenRouter meldete einen Fehler in der Modellantwort."), 502, "provider_request_failed");
+  }
   const message = firstChoice?.message && typeof firstChoice.message === "object"
     ? firstChoice.message as Record<string, unknown>
     : {};
