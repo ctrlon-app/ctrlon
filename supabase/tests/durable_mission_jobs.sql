@@ -22,6 +22,7 @@ create table public.missions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id),
   status text not null,
+  verification jsonb,
   updated_at timestamptz not null default now()
 );
 grant all on public.missions to service_role;
