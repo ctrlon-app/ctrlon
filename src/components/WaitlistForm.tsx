@@ -33,7 +33,7 @@ export default function WaitlistForm() {
       if (!response.ok) throw new Error(data.error ?? "Die Anmeldung konnte nicht gespeichert werden.");
 
       setState("done");
-      setMsg(data.already ? "Du stehst bereits auf der Liste." : "Geschafft! Du stehst auf der Warteliste.");
+      setMsg(data.message ?? (data.already ? "Du stehst bereits auf der Liste." : "Geschafft! Du stehst auf der Warteliste."));
     } catch (caught) {
       setState("error");
       setMsg(caught instanceof Error ? caught.message : "Verbindung fehlgeschlagen. Bitte versuche es erneut.");
