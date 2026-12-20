@@ -246,7 +246,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       await supabase.from("mission_steps").update({
         status: research?.results?.length ? "ready" : "pending",
         started_at: null,
-        verification: { ...verification, status: "pending", attempt_count: Number(verification.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString(), last_error: errorCode, retryable },
+        verification: { ...verification, status: "pending", attempt_count: Number(verification.attempt_count ?? 0) + 1, last_attempt_at: now.toISOString(), last_error: errorCode, last_error_message: caught instanceof Error ? caught.message.slice(0, 500) : "Unbekannter Ausführungsfehler", retryable },
       }).eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken });
       if (caught instanceof AIProviderError || caught instanceof ResearchProviderError) return NextResponse.json({ error: caught.message, code: caught.code, retryable }, { status: caught.status });
       return NextResponse.json({ error: caught instanceof Error ? caught.message : "Die Ausführung ist fehlgeschlagen.", code: "mission_step_failed", retryable: true }, { status: 502 });
