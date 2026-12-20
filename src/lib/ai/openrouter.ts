@@ -66,26 +66,29 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
 }
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
-  // One bounded catalogue request discovers several currently available free endpoints.
-  // Every candidate is checked for zero pricing and text input/output support.
   const catalog = await listOpenRouterModels(undefined, 7000).catch(() => []);
-  const verifiedModels = catalog.filter((model) => {
+  const isVerifiedTextFreeModel = (model: OpenRouterModel) => {
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
     const id = model.id.toLowerCase();
-    const unsuitable = /lyria|audio|speech|tts|whisper|embedding|rerank|image|video|toolcall|reasoning|intellect|deepseek-r1|qwq|qwen3/i.test(id + " " + model.name.toLowerCase());
+    const unsuitable = /lyria|audio|speech|tts|whisper|embedding|rerank|image|video|toolcall|reasoning|intellect|deepseek-r1|qwq|qwen3|recursive|liquid|decider|raven|span/i.test(id + " " + model.name.toLowerCase());
     return id.endsWith(":free") && !unsuitable
       && Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
       && (model.architecture?.input_modalities?.includes("text") ?? false)
       && (model.architecture?.output_modalities?.includes("text") ?? false);
-  }).slice(0, 3);
+  };
+
+  const byId = new Map(catalog.filter(isVerifiedTextFreeModel).map((model) => [model.id, model]));
+  const preferredIds = ["meta/muse-ember-1.1:free", "nvidia/nemotron-3.5-lightning:free"];
+  const preferred = preferredIds.map((id) => byId.get(id)).filter((model): model is OpenRouterModel => Boolean(model));
+  const additional = catalog.filter(isVerifiedTextFreeModel).filter((model) => !preferredIds.includes(model.id));
+  const verifiedModels = [...preferred, ...additional].slice(0, 2);
 
   if (verifiedModels.length > 0) {
     return { ...verifiedModels[0], fallbackModels: verifiedModels.slice(1).map((model) => model.id) };
   }
 
-  // The documented free router remains the last zero-priced fallback.
   return {
     id: "openrouter/free",
     name: "OpenRouter Free Models Router",
