@@ -15,7 +15,7 @@ function hasValidWorkerSecret(request: Request): boolean {
 
 type ClaimedJob = { id: string; mission_id: string; lease_token: string; attempt_count: number };
 type ExecutorError = { code?: string; retryable?: boolean };
-type ExecutorSuccess = { status?: string; retryable?: boolean };
+type ExecutorSuccess = { status?: "completed" | "partial" | "step_completed" | "research_completed"; retryable?: boolean };
 
 export async function POST(request: Request) {
   if (!hasValidWorkerSecret(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     let result: ExecutorSuccess = {};
     try { result = await response.json() as ExecutorSuccess; } catch { /* malformed success response is handled below */ }
 
-    if (result.status !== "completed" && result.status !== "step_completed" && result.status !== "research_completed") {
+    if (result.status !== "completed" && result.status !== "partial" && result.status !== "step_completed" && result.status !== "research_completed") {
       const { data: failed, error: failError } = await supabase.rpc("fail_mission_job", {
         p_job_id: job.id,
         p_lease_token: job.lease_token,
@@ -92,8 +92,8 @@ export async function POST(request: Request) {
       status: "processed",
       jobId: job.id,
       missionId: job.mission_id,
-      outcome: result.status === "completed" ? "completed" : "requeued",
-      retryAfterSeconds: result.status === "completed" ? undefined : Math.max(1, Math.ceil((nextAvailableAt - Date.now()) / 1000)),
+      outcome: result.status === "completed" || result.status === "partial" ? "completed" : "requeued",
+      retryAfterSeconds: result.status === "completed" || result.status === "partial" ? undefined : Math.max(1, Math.ceil((nextAvailableAt - Date.now()) / 1000)),
     });
   }
 
