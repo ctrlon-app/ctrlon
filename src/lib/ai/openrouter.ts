@@ -72,8 +72,9 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   const verifiedModels = catalog.filter((model) => {
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
-    const unsuitable = /lyria|audio|speech|tts|whisper|embedding|rerank|image|video|toolcall/i.test(model.id + " " + model.name);
-    return !unsuitable
+    const id = model.id.toLowerCase();
+    const unsuitable = /lyria|audio|speech|tts|whisper|embedding|rerank|image|video|toolcall|reasoning|intellect|deepseek-r1|qwq|qwen3/i.test(id + " " + model.name.toLowerCase());
+    return id.endsWith(":free") && !unsuitable
       && Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
       && (model.architecture?.input_modalities?.includes("text") ?? false)
