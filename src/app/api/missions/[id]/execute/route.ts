@@ -243,7 +243,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     } catch (caught) {
       const stepAttemptCount = Number(verification.attempt_count ?? 0) + 1;
       const providerRetryable = caught instanceof AIProviderError
-        ? caught.code !== "free_model_unavailable" && (caught.status >= 500 || caught.status === 429)
+        ? caught.code !== "free_model_unavailable" && caught.code !== "free_model_daily_limit_reached" && (caught.status >= 500 || caught.status === 429)
         : caught instanceof ResearchProviderError
           ? caught.status >= 500 || caught.status === 429
           : true;
@@ -263,7 +263,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           retryable,
         },
       }).eq("id", step.id).eq("mission_id", mission.id).contains("verification", { execution_lease: leaseToken });
-      if (caught instanceof AIProviderError || caught instanceof ResearchProviderError) return NextResponse.json({ error: errorMessage, code: caught.code, retryable }, { status: caught.status });
+      if (caught instanceof AIProviderError || caught instanceof ResearchProviderError) return NextResponse.json({ error: errorMessage, code: caught.code === "free_model_daily_limit_reached" ? "free_model_unavailable" : caught.code, retryable }, { status: caught.status });
       return NextResponse.json({ error: errorMessage, code: "mission_step_failed", retryable }, { status: 502 });
     }
   }
