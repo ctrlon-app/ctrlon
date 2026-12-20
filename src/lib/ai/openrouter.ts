@@ -190,7 +190,7 @@ export async function createOpenRouterCompletion(input: {
   }
 
   const usage = "usage" in root && root.usage && typeof root.usage === "object" ? root.usage : null;
-  return { content, usage, finishReason, responseId };
+  return { content, usage, finishReason, responseId, model: typeof root.model === "string" ? root.model : input.model };
 }
 
 
