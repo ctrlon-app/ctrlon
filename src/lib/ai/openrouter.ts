@@ -388,7 +388,7 @@ export async function createFreeOpenRouterCompletion(input: {
         try {
           return await requestCompletion(model, false);
         } catch (retryError) {
-          if (!(retryError instanceof AIProviderError) || retryError.code === "provider_auth_failed" || retryError.code === "provider_not_configured") throw retryError;
+          if (!(retryError instanceof AIProviderError) || retryError.code === "provider_auth_failed" || retryError.code === "provider_not_configured" || retryError.code === "free_model_daily_limit_reached") throw retryError;
           lastError = retryError;
           failures.push(model + " without reasoning: " + retryError.code + " " + retryError.message.slice(0, 140));
         }
