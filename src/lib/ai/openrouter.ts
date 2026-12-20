@@ -66,29 +66,42 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
 }
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
-  const [catalog, museLookup, nemotronLookup] = await Promise.all([
+  const preferredQueries = [
+    "nemotron-3-ultra-550b-a55b",
+    "gemma-4-31b-it",
+    "glm-5.3",
+    "nemotron-3.5-lightning",
+    "gemma-4-26b-a4b-it",
+    "nemotron-3.5-super-vl",
+  ];
+  const [catalog, ...lookups] = await Promise.all([
     listOpenRouterModels(undefined, 7000).catch(() => []),
-    listOpenRouterModels("muse-ember-1.1", 3000).catch(() => []),
-    listOpenRouterModels("nemotron-3.5-lightning", 3000).catch(() => []),
+    ...preferredQueries.map((query) => listOpenRouterModels(query, 3000).catch(() => [])),
   ]);
-  const allCatalog = [...new Map([...museLookup, ...nemotronLookup, ...catalog].map((model) => [model.id, model])).values()];
+  const allCatalog = [...new Map([...lookups.flat(), ...catalog].map((model) => [model.id, model])).values()];
   const isVerifiedTextFreeModel = (model: OpenRouterModel) => {
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
-    const id = model.id.toLowerCase();
-    const unsuitable = /lyria|audio|speech|tts|whisper|embedding|rerank|image|video|toolcall|reasoning|intellect|deepseek-r1|qwq|qwen3|recursive|liquid|decider|raven|span/i.test(id + " " + model.name.toLowerCase());
-    return id.endsWith(":free") && !unsuitable
+    return model.id.toLowerCase().endsWith(":free")
       && Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
       && (model.architecture?.input_modalities?.includes("text") ?? false)
-      && (model.architecture?.output_modalities?.includes("text") ?? false);
+      && (model.architecture?.output_modalities?.includes("text") ?? false)
+      && (!Array.isArray(model.endpoints) || model.endpoints.includes("/api/v1/chat/completions"));
   };
 
   const byId = new Map(allCatalog.filter(isVerifiedTextFreeModel).map((model) => [model.id, model]));
-  const preferredIds = ["meta/muse-ember-1.1:free", "nvidia/nemotron-3.5-lightning:free"];
+  const preferredIds = [
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-31b-it:free",
+    "z-ai/glm-5.3:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+  ];
   const preferred = preferredIds.map((id) => byId.get(id)).filter((model): model is OpenRouterModel => Boolean(model));
   const additional = allCatalog.filter(isVerifiedTextFreeModel).filter((model) => !preferredIds.includes(model.id));
-  const verifiedModels = [...preferred, ...additional].slice(0, 2);
+  const verifiedModels = [...preferred, ...additional].slice(0, 4);
 
   if (verifiedModels.length > 0) {
     return { ...verifiedModels[0], fallbackModels: verifiedModels.slice(1).map((model) => model.id) };
@@ -230,7 +243,7 @@ export async function createFreeOpenRouterCompletion(input: {
       messages: input.messages,
       maxTokens: model === "openrouter/free" ? Math.min(input.maxTokens ?? 1200, 1200) : input.maxTokens,
       reasoningEffort: includeReasoning ? input.reasoningEffort : undefined,
-      responseFormat: input.responseFormat,
+      responseFormat: model === "openrouter/free" ? undefined : input.responseFormat,
     });
     if (input.validateContent && !input.validateContent(completion.content)) {
       throw new AIProviderError("Das kostenlose Modell lieferte kein gültiges strukturiertes Ergebnis.", 502, "invalid_structured_output");
