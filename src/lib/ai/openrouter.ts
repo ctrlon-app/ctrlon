@@ -259,7 +259,7 @@ export async function createFreeOpenRouterCompletion(input: {
   }
 
   if (lastError instanceof AIProviderError) {
-    throw new AIProviderError("Alle kostenlosen Modellendpunkte fehlgeschlagen. " + failures.join(" | ") + " | Versucht: " + attemptedModels.join(", "), lastError.status, lastError.code);
+    throw new AIProviderError("Keine kostenlosen Modellendpunkte liefern derzeit eine nutzbare Antwort. " + failures.join(" | ") + " | Versucht: " + attemptedModels.join(", "), 503, "free_model_unavailable");
   }
   if (lastError instanceof Error) throw lastError;
   throw new AIProviderError("Kein kostenloser Modellendpunkt lieferte nutzbaren Text.", 502, "free_model_unavailable");
