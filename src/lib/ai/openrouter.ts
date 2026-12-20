@@ -224,13 +224,13 @@ export async function createFreeOpenRouterCompletion(input: {
     try {
       return await requestCompletion(model, true);
     } catch (error) {
-      if (!(error instanceof AIProviderError) || (!fallbackCodes.has(error.code) && error.status < 500 && error.status !== 429)) throw error;
+      if (!(error instanceof AIProviderError) || error.code === "provider_auth_failed" || error.code === "provider_not_configured") throw error;
       lastError = error;
       if (input.reasoningEffort && fallbackCodes.has(error.code)) {
         try {
           return await requestCompletion(model, false);
         } catch (retryError) {
-          if (!(retryError instanceof AIProviderError) || (!fallbackCodes.has(retryError.code) && retryError.status < 500 && retryError.status !== 429)) throw retryError;
+          if (!(retryError instanceof AIProviderError) || retryError.code === "provider_auth_failed" || retryError.code === "provider_not_configured") throw retryError;
           lastError = retryError;
         }
       }
