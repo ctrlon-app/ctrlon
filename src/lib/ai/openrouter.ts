@@ -66,47 +66,24 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
 }
 
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
-  const candidates = [
-    "meta/muse-ember-1.1:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-  ];
-
-  // Probe candidates concurrently. Sequential 15-second catalogue requests
-  // could consume 45 seconds before a mission even started its model call.
-  const lookups = await Promise.allSettled(
-    candidates.map((id) => listOpenRouterModels(id, 7000)),
-  );
-
-  const verifiedModels: OpenRouterModel[] = [];
-  for (let index = 0; index < candidates.length; index += 1) {
-    const lookup = lookups[index];
-    if (lookup.status !== "fulfilled") continue;
-    const model = lookup.value.find((item) => item.id === candidates[index]);
-    if (!model) continue;
-
+  // One bounded catalogue request discovers several currently available free endpoints.
+  // Every candidate is checked for zero pricing, text I/O and JSON response support.
+  const catalog = await listOpenRouterModels(undefined, 7000).catch(() => []);
+  const verifiedModels = catalog.filter((model) => {
     const prompt = Number(model.pricing?.prompt);
     const completion = Number(model.pricing?.completion);
-    const hasTextInput = model.architecture?.input_modalities?.includes("text") ?? false;
-    const hasTextOutput = model.architecture?.output_modalities?.includes("text") ?? false;
-    // The catalogue request itself filters by endpoints=/api/v1/chat/completions.
-    // OpenRouter exposes per-provider `endpoints` on a separate endpoint, not
-    // on the standard model catalogue object, so checking model.endpoints here
-    // would reject every otherwise-valid free chat model.
-    if (
-      Number.isFinite(prompt) && Number.isFinite(completion)
+    return Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
-      && hasTextInput && hasTextOutput
-      && (model.supported_parameters?.includes("response_format") ?? false)
-    ) verifiedModels.push(model);
-  }
+      && (model.architecture?.input_modalities?.includes("text") ?? false)
+      && (model.architecture?.output_modalities?.includes("text") ?? false)
+      && (model.supported_parameters?.includes("response_format") ?? false);
+  }).slice(0, 3);
 
   if (verifiedModels.length > 0) {
     return { ...verifiedModels[0], fallbackModels: verifiedModels.slice(1).map((model) => model.id) };
   }
 
-  // OpenRouter documents this router as a zero-priced route that selects
-  // only currently available free models and filters for request capabilities.
-  // Use it when named free catalogue entries are unavailable or have rotated.
+  // The documented free router remains the last zero-priced fallback.
   return {
     id: "openrouter/free",
     name: "OpenRouter Free Models Router",
@@ -115,7 +92,6 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
     endpoints: ["/api/v1/chat/completions"],
   };
 }
-
 export async function createOpenRouterCompletion(input: {
   model: string;
   messages: ChatMessage[];
@@ -145,7 +121,7 @@ export async function createOpenRouterCompletion(input: {
       ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(8_000),
+    signal: AbortSignal.timeout(6_000),
     });
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "TimeoutError";
