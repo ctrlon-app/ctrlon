@@ -51,7 +51,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html
       lang="de"
-      className={\`\${spaceGrotesk.variable} \${inter.variable} \${jetBrainsMono.variable} h-full antialiased\`}
+      className={[spaceGrotesk.variable, inter.variable, jetBrainsMono.variable, "h-full antialiased"].join(" ")}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
