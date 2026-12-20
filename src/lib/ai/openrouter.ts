@@ -158,19 +158,30 @@ export async function createOpenRouterCompletion(input: {
   }
 
   const payload: unknown = await response.json().catch(() => null);
+  const describeProviderError = (errorValue: unknown, fallback: string) => {
+    if (!errorValue || typeof errorValue !== "object") return fallback;
+    const error = errorValue as Record<string, unknown>;
+    const metadata = error.metadata && typeof error.metadata === "object"
+      ? error.metadata as Record<string, unknown>
+      : {};
+    const provider = typeof metadata.provider_name === "string" ? metadata.provider_name : undefined;
+    const providerCode = typeof metadata.provider_error_code === "string" || typeof metadata.provider_error_code === "number"
+      ? String(metadata.provider_error_code)
+      : undefined;
+    const raw = typeof metadata.raw === "string" ? metadata.raw.slice(0, 220) : undefined;
+    const message = typeof error.message === "string" ? error.message.slice(0, 220) : fallback;
+    return [provider, message, providerCode ? "provider_code=" + providerCode : undefined, raw].filter(Boolean).join(" | ").slice(0, 500);
+  };
+
   if (!response.ok) {
-    const providerMessage = payload && typeof payload === "object" && "error" in payload
-      && payload.error && typeof payload.error === "object" && "message" in payload.error
-      && typeof payload.error.message === "string"
-      ? payload.error.message.slice(0, 500)
-      : "Die Modellanfrage ist fehlgeschlagen.";
+    const errorValue = payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
+    const providerMessage = describeProviderError(errorValue, "Die Modellanfrage ist fehlgeschlagen (HTTP " + response.status + ").");
     const status = response.status === 401 ? 502 : response.status;
     throw new AIProviderError(providerMessage, status, response.status === 401 ? "provider_auth_failed" : "provider_request_failed");
   }
 
-  if (payload && typeof payload === "object" && "error" in payload && payload.error && typeof payload.error === "object") {
-    const errorPayload = payload.error as { message?: unknown };
-    const message = typeof errorPayload.message === "string" ? errorPayload.message.slice(0, 500) : "OpenRouter meldete einen Modellfehler.";
+  if (payload && typeof payload === "object" && "error" in payload) {
+    const message = describeProviderError(payload.error, "OpenRouter meldete einen Modellfehler.");
     throw new AIProviderError(message, 502, "provider_request_failed");
   }
 
