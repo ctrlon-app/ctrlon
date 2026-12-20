@@ -135,8 +135,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         } catch (error) {
           if (!(error instanceof AIProviderError) || error.code !== "reasoning_without_text") throw error;
           // Some reasoning-capable free endpoints return only a reasoning field.
-          // Retry once without reasoning so the mission can still produce its requested artifact.
-          completion = await createOpenRouterCompletion({ model: model.id, maxTokens: 3400, responseFormat: "json_object", messages: stepMessages });
+          // Retry without reasoning on the selected model, then route to another free endpoint.
+          try {
+            completion = await createOpenRouterCompletion({ model: model.id, maxTokens: 3400, responseFormat: "json_object", messages: stepMessages });
+          } catch (retryError) {
+            if (!(retryError instanceof AIProviderError) || retryError.code !== "reasoning_without_text") throw retryError;
+            completion = await createOpenRouterCompletion({ model: "openrouter/free", maxTokens: 3400, responseFormat: "json_object", messages: stepMessages });
+          }
         }
         const artifactSchema = z.object({
           content: z.string().trim().min(1).max(14000),
