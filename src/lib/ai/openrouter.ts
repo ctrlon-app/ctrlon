@@ -118,7 +118,7 @@ export async function createOpenRouterCompletion(input: {
       messages: input.messages,
       max_tokens: input.maxTokens ?? 1200,
       stream: false,
-      reasoning: input.reasoningEffort ? { effort: input.reasoningEffort, exclude: true } : { exclude: true },
+      reasoning: { effort: input.reasoningEffort ?? "low", exclude: true },
       ...(input.responseFormat ? { response_format: { type: input.responseFormat } } : {}),
     }),
     cache: "no-store",
