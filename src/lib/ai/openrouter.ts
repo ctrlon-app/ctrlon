@@ -208,6 +208,7 @@ export async function createFreeOpenRouterCompletion(input: {
   const models = [...new Set([input.preferredModel, ...(input.fallbackModels ?? []), "openrouter/free"])];
   let lastError: unknown;
   const attemptedModels: string[] = [];
+  const failures: string[] = [];
 
   const requestCompletion = async (model: string, includeReasoning: boolean) => {
     const completion = await createOpenRouterCompletion({
@@ -230,19 +231,21 @@ export async function createFreeOpenRouterCompletion(input: {
     } catch (error) {
       if (!(error instanceof AIProviderError) || error.code === "provider_auth_failed" || error.code === "provider_not_configured") throw error;
       lastError = error;
+      failures.push(model + ": " + error.code + " " + error.message.slice(0, 140));
       if (input.reasoningEffort && fallbackCodes.has(error.code)) {
         try {
           return await requestCompletion(model, false);
         } catch (retryError) {
           if (!(retryError instanceof AIProviderError) || retryError.code === "provider_auth_failed" || retryError.code === "provider_not_configured") throw retryError;
           lastError = retryError;
+          failures.push(model + " without reasoning: " + retryError.code + " " + retryError.message.slice(0, 140));
         }
       }
     }
   }
 
   if (lastError instanceof AIProviderError) {
-    throw new AIProviderError(lastError.message + " Versuchte kostenlose Modelle: " + attemptedModels.join(", "), lastError.status, lastError.code);
+    throw new AIProviderError("Alle kostenlosen Modellendpunkte fehlgeschlagen. " + failures.join(" | ") + " | Versucht: " + attemptedModels.join(", "), lastError.status, lastError.code);
   }
   if (lastError instanceof Error) throw lastError;
   throw new AIProviderError("Kein kostenloser Modellendpunkt lieferte nutzbaren Text.", 502, "free_model_unavailable");
