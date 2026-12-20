@@ -204,12 +204,13 @@ export async function createFreeOpenRouterCompletion(input: {
   const fallbackCodes = new Set(["reasoning_without_text", "empty_model_response", "tool_call_without_text", "invalid_structured_output"]);
   const models = [...new Set([input.preferredModel, ...(input.fallbackModels ?? []), "openrouter/free"])];
   let lastError: unknown;
+  const attemptedModels: string[] = [];
 
   const requestCompletion = async (model: string, includeReasoning: boolean) => {
     const completion = await createOpenRouterCompletion({
       model,
       messages: input.messages,
-      maxTokens: input.maxTokens,
+      maxTokens: model === "openrouter/free" ? Math.min(input.maxTokens ?? 1200, 1200) : input.maxTokens,
       reasoningEffort: includeReasoning ? input.reasoningEffort : undefined,
       responseFormat: input.responseFormat,
     });
@@ -220,6 +221,7 @@ export async function createFreeOpenRouterCompletion(input: {
   };
 
   for (const model of models) {
+    attemptedModels.push(model);
     try {
       return await requestCompletion(model, true);
     } catch (error) {
@@ -236,6 +238,9 @@ export async function createFreeOpenRouterCompletion(input: {
     }
   }
 
+  if (lastError instanceof AIProviderError) {
+    throw new AIProviderError(lastError.message + " Versuchte kostenlose Modelle: " + attemptedModels.join(", "), lastError.status, lastError.code);
+  }
   if (lastError instanceof Error) throw lastError;
   throw new AIProviderError("Kein kostenloser Modellendpunkt lieferte nutzbaren Text.", 502, "free_model_unavailable");
 }
