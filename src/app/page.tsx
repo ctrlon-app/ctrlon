@@ -32,7 +32,7 @@ const capabilities = [
   {
     number: "04",
     title: "Ausführen",
-    text: "Die Mission arbeitet Schritt für Schritt. Ergebnisse und Zwischenstände werden dauerhaft gespeichert und können fortgesetzt werden.",
+    text: "Die Mission arbeitet Schritt für Schritt. Ergebnisse und Zwischenstände werden gespeichert. Die zuverlässige Wiederaufnahme im Hintergrund befindet sich im Ausbau.",
     tag: "Adaptive Execution",
   },
   {
@@ -91,7 +91,7 @@ function Mark({ children }: { children: React.ReactNode }) {
 
 export default function Home() {
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#080612] text-white">
+    <main className="relative min-h-screen overflow-x-clip bg-[#080612] text-white">
       <div className="pointer-events-none absolute left-1/2 top-[-18rem] h-[42rem] w-[68rem] -translate-x-1/2 rounded-full bg-violet-700/25 blur-[150px]" />
       <div className="pointer-events-none absolute -right-72 top-[70rem] h-[42rem] w-[42rem] rounded-full bg-fuchsia-700/10 blur-[150px]" />
       <div className="pointer-events-none absolute -left-72 top-[120rem] h-[38rem] w-[38rem] rounded-full bg-indigo-700/10 blur-[150px]" />
