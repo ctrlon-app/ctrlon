@@ -38,6 +38,7 @@ create table public.mission_events (
 grant all on public.mission_events to service_role;
 
 \ir ../migrations/202612160001_durable_mission_jobs.sql
+\ir ../migrations/202612200001_terminal_provider_failure.sql
 
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
@@ -194,6 +195,41 @@ begin
     raise exception 'partial mission result was not acknowledged as terminal';
   end if;
 end $partial$;
+reset role;
+
+
+-- A provider failure that cannot be repaired by waiting is terminal even if
+-- an older application worker mistakenly marks it retryable.
+insert into public.missions(id,user_id,status) values
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','11111111-1111-4111-8111-111111111111','ready');
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+select public.enqueue_mission_job('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+reset role;
+
+set role service_role;
+do $provider$
+declare
+  j public.mission_jobs%rowtype;
+begin
+  select * into j from public.claim_next_mission_job('ci-provider-worker');
+  if j.id is null or j.mission_id <> 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' then
+    raise exception 'provider-failure mission was not claimable';
+  end if;
+  perform public.fail_mission_job(j.id,j.lease_token,'free_model_unavailable',true);
+  if not exists (
+    select 1 from public.mission_jobs
+    where id=j.id and status='failed' and retryable=false and last_error_code='free_model_unavailable'
+  ) then
+    raise exception 'unavailable free-model pool was incorrectly retried';
+  end if;
+  if not exists (
+    select 1 from public.missions
+    where id=j.mission_id and status='failed'
+  ) then
+    raise exception 'unavailable free-model pool did not terminally fail mission';
+  end if;
+end $provider$;
 reset role;
 
 -- Worker-only RPCs are not executable by browser roles.
