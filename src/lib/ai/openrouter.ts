@@ -65,13 +65,46 @@ export async function listOpenRouterModels(query?: string, timeoutMs = 15000): P
     .filter((model) => typeof model.id === "string" && typeof model.name === "string");
 }
 
+async function hasHealthyFreeChatEndpoint(modelId: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${OPENROUTER_API_URL}/models/${modelId}/endpoints`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) return false;
+    const payload = await response.json() as {
+      data?: {
+        endpoints?: Array<{
+          status?: number;
+          uptime_last_30m?: number | null;
+          pricing?: { prompt?: string; completion?: string };
+        }>;
+      };
+    };
+    return (payload.data?.endpoints ?? []).some((endpoint) => {
+      const prompt = Number(endpoint.pricing?.prompt);
+      const completion = Number(endpoint.pricing?.completion);
+      const uptime = endpoint.uptime_last_30m;
+      return endpoint.status === 0
+        && Number.isFinite(prompt) && Number.isFinite(completion)
+        && prompt === 0 && completion === 0
+        && (uptime == null || uptime >= 80);
+    });
+  } catch {
+    return false;
+  }
+}
+
 export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   const preferredQueries = [
+    "google/gemma-4-31b-it",
+    "z-ai/glm-5.3",
     "recursive/flint-v1.1",
-    "liquid/lfm-3-1.7b",
-    "nemotron-3-ultra-550b-a55b",
-    "glm-5.3",
-    "nemotron-3.5-super-vl",
+    "nvidia/nemotron-3.5-lightning",
+    "meta/muse-ember-1.1",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-super-vl",
   ];
   const [catalog, ...lookups] = await Promise.all([
     listOpenRouterModels(undefined, 7000).catch(() => []),
@@ -79,29 +112,32 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
   ]);
   const allCatalog = [...new Map([...lookups.flat(), ...catalog].map((model) => [model.id, model])).values()];
   const isVerifiedTextFreeModel = (model: OpenRouterModel) => {
-    const prompt = Number(model.pricing?.prompt);
-    const completion = Number(model.pricing?.completion);
     const id = model.id.toLowerCase();
     const nonGenerative = /toolcall|decider|raven|span|embedding|rerank|image|video|audio|speech|tts|whisper|lyria/i.test(id + " " + model.name.toLowerCase());
+    const prompt = Number(model.pricing?.prompt);
+    const completion = Number(model.pricing?.completion);
     return id.endsWith(":free") && !nonGenerative
       && Number.isFinite(prompt) && Number.isFinite(completion)
       && prompt === 0 && completion === 0
       && (model.architecture?.input_modalities?.includes("text") ?? false)
-      && (model.architecture?.output_modalities?.includes("text") ?? false)
-      && (!Array.isArray(model.endpoints) || model.endpoints.includes("/api/v1/chat/completions"));
+      && (model.architecture?.output_modalities?.includes("text") ?? false);
   };
 
   const byId = new Map(allCatalog.filter(isVerifiedTextFreeModel).map((model) => [model.id, model]));
   const preferredIds = [
-    "recursive/flint-v1.1:free",
-    "liquid/lfm-3-1.7b:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-31b-it:free",
     "z-ai/glm-5.3:free",
+    "recursive/flint-v1.1:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "meta/muse-ember-1.1:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
     "nvidia/nemotron-3.5-super-vl:free",
   ];
   const preferred = preferredIds.map((id) => byId.get(id)).filter((model): model is OpenRouterModel => Boolean(model));
   const additional = allCatalog.filter(isVerifiedTextFreeModel).filter((model) => !preferredIds.includes(model.id));
-  const verifiedModels = [...preferred, ...additional].slice(0, 5);
+  const candidates = [...preferred, ...additional].slice(0, 8);
+  const health = await Promise.all(candidates.map((model) => hasHealthyFreeChatEndpoint(model.id)));
+  const verifiedModels = candidates.filter((_, index) => health[index]).slice(0, 4);
 
   if (verifiedModels.length > 0) {
     return { ...verifiedModels[0], fallbackModels: verifiedModels.slice(1).map((model) => model.id) };
@@ -191,11 +227,23 @@ export async function createOpenRouterCompletion(input: {
   }
 
   if (!payload || typeof payload !== "object" || !("choices" in payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
-    throw new AIProviderError("OpenRouter lieferte keine Chat-Choice für Modell " + input.model + ".", 502, "invalid_model_response");
+    const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+    const responseId = typeof root.id === "string" ? root.id : response.headers.get("x-generation-id") ?? undefined;
+    const responseModel = typeof root.model === "string" ? root.model : input.model;
+    const responseKeys = Object.keys(root).slice(0, 12).join(",");
+    throw new AIProviderError(
+      "OpenRouter lieferte keine Chat-Choice (HTTP " + response.status + ", response_model=" + responseModel
+        + ", generation_id=" + (responseId ?? "unbekannt") + ", payload_keys=" + (responseKeys || "keine") + ").",
+      502,
+      "invalid_model_response",
+    );
   }
 
   const root = payload as Record<string, unknown>;
   const firstChoice = (root.choices as unknown[])[0] as Record<string, unknown>;
+  if (firstChoice?.error) {
+    throw new AIProviderError(describeProviderError(firstChoice.error, "OpenRouter meldete einen Fehler in der Modellantwort."), 502, "provider_request_failed");
+  }
   const message = firstChoice?.message && typeof firstChoice.message === "object"
     ? firstChoice.message as Record<string, unknown>
     : {};

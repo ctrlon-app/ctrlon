@@ -249,7 +249,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           : true;
       const retryable = providerRetryable && stepAttemptCount < MAX_STEP_ATTEMPTS;
       const errorCode = caught instanceof AIProviderError || caught instanceof ResearchProviderError ? caught.code : "execution_failed";
-      const errorMessage = caught instanceof Error ? caught.message.slice(0, 500) : "Unbekannter Ausführungsfehler";
+      const errorMessage = caught instanceof Error ? caught.message.slice(0, 1200) : "Unbekannter Ausführungsfehler";
       await supabase.from("mission_steps").update({
         status: research?.results?.length ? "ready" : "pending",
         started_at: null,
