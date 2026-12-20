@@ -76,7 +76,7 @@ export async function getVerifiedFreeChatModel(): Promise<OpenRouterModel> {
       && prompt === 0 && completion === 0
       && (model.architecture?.input_modalities?.includes("text") ?? false)
       && (model.architecture?.output_modalities?.includes("text") ?? false)
-      && (model.supported_parameters?.includes("response_format") ?? false);
+      ;
   }).slice(0, 3);
 
   if (verifiedModels.length > 0) {
