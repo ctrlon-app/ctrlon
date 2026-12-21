@@ -7,13 +7,19 @@ export default function WaitlistForm() {
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [left, setLeft] = useState<number | null>(null);
+  const [limit, setLimit] = useState<number>(100);
 
   useEffect(() => {
     fetch("/api/waitlist")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        const n = Number(d.limit) - Number(d.count);
-        if (Number.isFinite(n)) setLeft(Math.max(n, 0));
+        if (!d) return;
+        const parsedLimit = Number(d.limit);
+        const parsedCount = Number(d.count);
+        if (Number.isFinite(parsedLimit) && parsedLimit > 0 && Number.isFinite(parsedCount)) {
+          setLimit(parsedLimit);
+          setLeft(Math.max(parsedLimit - parsedCount, 0));
+        }
       })
       .catch(() => {});
   }, []);
@@ -21,30 +27,38 @@ export default function WaitlistForm() {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setState("loading");
+    setMsg("");
     const f = new FormData(e.currentTarget);
-    const res = await fetch("/api/waitlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: f.get("email"),
-        name: f.get("name"),
-        usage_type: f.get("usage_type") || undefined,
-        interest: f.getAll("interest"),
-        consent: f.get("consent") === "on",
-        website: f.get("website"),
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setState("done");
-      setMsg(
-        data.already
-          ? "Du stehst bereits auf der Liste."
-          : "Geschafft! Du stehst auf der Warteliste."
-      );
-    } else {
+
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: f.get("email"),
+          name: f.get("name") || undefined,
+          usage_type: f.get("usage_type") || undefined,
+          interest: f.getAll("interest"),
+          consent: f.get("consent") === "on",
+          website: f.get("website") || undefined,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setState("done");
+        setMsg(
+          data.already
+            ? "Du stehst bereits auf der Warteliste."
+            : data.message ?? "Geschafft! Du stehst auf der Warteliste."
+        );
+      } else {
+        setState("error");
+        setMsg(data.error ?? "Fehler. Bitte versuche es erneut.");
+      }
+    } catch {
       setState("error");
-      setMsg(data.error ?? "Fehler. Bitte versuche es erneut.");
+      setMsg("Verbindungsfehler. Bitte versuche es erneut.");
     }
   }
 
@@ -66,7 +80,7 @@ export default function WaitlistForm() {
     >
       {left !== null && (
         <p className="text-center text-sm font-medium text-violet-300">
-          Noch {left} von 100 Founding-Member-Plätzen frei.
+          Noch {left} von {limit} Founding-Member-Plätzen frei.
         </p>
       )}
       <input name="email" type="email" required placeholder="E-Mail-Adresse" className={input} />
