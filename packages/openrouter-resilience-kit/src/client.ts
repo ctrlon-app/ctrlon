@@ -282,6 +282,9 @@ export class OpenRouterClient {
         } catch (error) {
           if (!(error instanceof OpenRouterError)) throw error;
           failures.push(`${model} (attempt ${attempt}): ${error.code}`);
+          // Do not retry or switch models after an ambiguous network failure:
+          // the provider may already have completed and billed the request.
+          if (error.status === 0) throw error;
           const isRetryable = retryableStatuses.has(error.status);
           const isTerminal = [400, 401, 402, 403, 404].includes(error.status);
           if (isTerminal) throw error;
