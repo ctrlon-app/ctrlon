@@ -79,3 +79,71 @@ test("maps provider rate limits to a typed error", async () => {
     (error) => error instanceof OpenRouterError && error.code === "rate_limited" && error.status === 429,
   );
 });
+
+test("retries an explicitly retryable rate limit when configured", async () => {
+  let calls = 0;
+  const client = new OpenRouterClient({
+    apiKey: "test-key",
+    fetch: async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(JSON.stringify({ error: { message: "Rate limited" } }), { status: 429 });
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "Recovered" }, finish_reason: "stop" }],
+      }), { status: 200 });
+    },
+  });
+
+  const result = await client.createChatCompletionWithFallback(
+    { model: "openai/primary", messages: [{ role: "user", content: "Hi" }] },
+    { maxAttemptsPerModel: 2, retryDelayMs: 0 },
+  );
+
+  assert.equal(calls, 2);
+  assert.equal(result.content, "Recovered");
+});
+
+test("uses only explicitly configured fallback models", async () => {
+  const requestedModels = [];
+  const client = new OpenRouterClient({
+    apiKey: "test-key",
+    fetch: async (_input, init) => {
+      const body = JSON.parse(String(init?.body));
+      requestedModels.push(body.model);
+      if (body.model === "openai/primary") {
+        return new Response(JSON.stringify({ error: { message: "Temporarily unavailable" } }), { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        model: body.model,
+        choices: [{ message: { content: "Fallback response" }, finish_reason: "stop" }],
+      }), { status: 200 });
+    },
+  });
+
+  const result = await client.createChatCompletionWithFallback(
+    { model: "openai/primary", messages: [{ role: "user", content: "Hi" }] },
+    { fallbackModels: ["anthropic/backup"] },
+  );
+
+  assert.deepEqual(requestedModels, ["openai/primary", "anthropic/backup"]);
+  assert.equal(result.model, "anthropic/backup");
+});
+
+test("does not retry network failures that may have been billed", async () => {
+  let calls = 0;
+  const client = new OpenRouterClient({
+    apiKey: "test-key",
+    fetch: async () => {
+      calls += 1;
+      throw new TypeError("connection reset");
+    },
+  });
+
+  await assert.rejects(() => client.createChatCompletionWithFallback(
+    { model: "openai/primary", messages: [{ role: "user", content: "Hi" }] },
+    { maxAttemptsPerModel: 4, fallbackModels: ["anthropic/backup"] },
+  ));
+
+  assert.equal(calls, 1);
+});
