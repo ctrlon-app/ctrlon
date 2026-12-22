@@ -98,3 +98,12 @@ CTRLON-specific policy remains in `src/lib/ai/openrouter.ts`, including preferre
 Chat completion transport is intentionally still in the existing CTRLON module. Its current error mapping retains provider metadata, daily free-quota classification, generation diagnostics, and reasoning-specific recovery behavior. Move it only after the package API has equivalent test coverage and the adapter preserves those semantics.
 
 The package remains a pre-release module inside the source repository while a standalone repository location is decided. No application behavior has been changed by the extraction work.
+
+
+## Integration build gate (2026-12-22)
+
+A first adapter pass delegated model catalog lookup, endpoint metadata/health evaluation, and key quota metadata to the package. TypeScript, package build, package tests, and ESLint passed. The full Next.js production build failed after the application module imported the package directly.
+
+Changing the import to an extensionless path did not resolve the production-build failure. The application module was therefore restored byte-for-byte from the baseline `main` version. No CTRLON runtime changes remain in this branch.
+
+Decision: keep the package isolated until it is integrated through a proper package/workspace boundary and a reproducible Next.js build passes. Do not merge an application integration that fails the production build. The package's own checks had already passed independently.
