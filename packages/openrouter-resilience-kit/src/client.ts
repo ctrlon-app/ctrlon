@@ -7,6 +7,7 @@ import type {
   OpenRouterEndpoint,
   OpenRouterKeyUsage,
   OpenRouterModel,
+  FallbackCompletionOptions,
 } from "./types.js";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
@@ -215,6 +216,13 @@ export class OpenRouterClient {
     }
 
     const choice = payload.choices[0];
+    if (isRecord(choice) && "error" in choice) {
+      throw new OpenRouterError({
+        message: providerMessage({ error: choice.error }, "OpenRouter returned a choice-level error."),
+        status: 502,
+        code: "provider_choice_error",
+      });
+    }
     if (!isRecord(choice) || !isRecord(choice.message)) {
       throw new OpenRouterError({
         message: "OpenRouter returned an invalid chat message.",
@@ -236,7 +244,10 @@ export class OpenRouterClient {
       throw new OpenRouterError({
         message: "OpenRouter returned no user-facing text content.",
         status: 502,
-        code: "empty_completion",
+        code: typeof choice.message.refusal === "string" ? "model_refusal"
+          : Array.isArray(choice.message.tool_calls) && choice.message.tool_calls.length > 0 ? "tool_call_without_text"
+          : choice.finish_reason === "length" ? "completion_truncated"
+          : "empty_completion",
       });
     }
 
@@ -247,5 +258,46 @@ export class OpenRouterClient {
       usage: payload.usage,
       finishReason: typeof choice.finish_reason === "string" ? choice.finish_reason : undefined,
     };
+  }
+
+  /**
+   * Try only the explicitly supplied models. Retries are opt-in and limited to
+   * HTTP rate-limit/server errors; network failures are not retried because the
+   * provider may have completed and billed a request before the connection failed.
+   */
+  async createChatCompletionWithFallback(
+    input: ChatCompletionInput,
+    options: FallbackCompletionOptions = {},
+  ): Promise<ChatCompletionResult> {
+    const models = [...new Set([input.model, ...(options.fallbackModels ?? [])])];
+    const maxAttempts = Math.max(1, Math.min(5, Math.floor(options.maxAttemptsPerModel ?? 1)));
+    const retryDelayMs = Math.max(0, Math.min(10_000, options.retryDelayMs ?? 250));
+    const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+    const failures: string[] = [];
+
+    for (const model of models) {
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          return await this.createChatCompletion({ ...input, model });
+        } catch (error) {
+          if (!(error instanceof OpenRouterError)) throw error;
+          failures.push(`${model} (attempt ${attempt}): ${error.code}`);
+          const isRetryable = retryableStatuses.has(error.status);
+          const isTerminal = [400, 401, 402, 403, 404].includes(error.status);
+          if (isTerminal) throw error;
+          if (isRetryable && attempt < maxAttempts) {
+            if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+            continue;
+          }
+          break;
+        }
+      }
+    }
+
+    throw new OpenRouterError({
+      message: `All configured OpenRouter models failed: ${failures.join("; ")}`,
+      status: 503,
+      code: "all_models_failed",
+    });
   }
 }
