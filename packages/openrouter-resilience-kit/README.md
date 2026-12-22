@@ -20,6 +20,7 @@ The package is being extracted from engineering work in CTRLON.APP. It is design
 
 - No environment-variable reads inside the library.
 - API keys are supplied by the consuming application at runtime.
+- Public model-catalog and endpoint metadata requests work without an API key; key-usage and completion requests require one.
 - Fetch, timeout, and request metadata are configurable.
 - No implicit model switching or paid/free policy.
 - Network failures are not retried automatically: the provider may already have processed and billed the request.
