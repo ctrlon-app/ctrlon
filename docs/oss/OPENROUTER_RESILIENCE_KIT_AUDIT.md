@@ -75,3 +75,12 @@ The repository currently has no root license. This preparation branch does not a
 - Add package CI checks and ensure the root workflow triggers for package changes.
 - Run package typecheck, tests, build, and the full CTRLON application checks.
 - Review generated package contents before any npm publication.
+
+
+## Source-file history review (2026-12-22)
+
+The GitHub commit history for `src/lib/ai/openrouter.ts` returned 38 commits. The returned commit entries all identify the same GitHub account (`ctrlon-app`) as author. The visible history includes iterative work on model discovery, endpoint health, free-model eligibility, request timeouts, error diagnostics, fallback behavior, and quota handling.
+
+This is useful provenance evidence, but it is not legal proof of personal copyright ownership. The GitHub account identity and commit email do not establish whether the code was created outside employment/contractor obligations or whether any assignment applies.
+
+The root repository has no `LICENSE` file. Public visibility alone does not grant permission to reuse or relicense its code. The planned standalone package should therefore be treated as an independently implemented extraction until ownership and provenance are confirmed. Avoid copying code from files with unclear authorship or third-party origin.
