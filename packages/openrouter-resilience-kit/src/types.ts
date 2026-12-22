@@ -71,3 +71,12 @@ export type FreeModelFilterOptions = {
   minimumUptime?: number;
   requireHealthyEndpoint?: boolean;
 };
+
+export type FallbackCompletionOptions = {
+  /** Explicitly ordered fallback model IDs. No fallback is attempted unless provided. */
+  fallbackModels?: string[];
+  /** Attempts per model, including the first attempt. Defaults to 1. */
+  maxAttemptsPerModel?: number;
+  /** Delay between retryable attempts. Defaults to 250 ms. */
+  retryDelayMs?: number;
+};
