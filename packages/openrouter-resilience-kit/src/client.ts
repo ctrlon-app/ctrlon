@@ -109,7 +109,7 @@ export class OpenRouterClient {
   }
 
   async listEndpoints(modelId: string): Promise<OpenRouterEndpoint[]> {
-    const payload = await this.request(`/models/${encodeURIComponent(modelId)}/endpoints`);
+    const payload = await this.request(`/models/${modelId.split("/").map(encodeURIComponent).join("/")}/endpoints`);
     if (!isRecord(payload) || !isRecord(payload.data) || !Array.isArray(payload.data.endpoints)) {
       throw new OpenRouterError({
         message: "OpenRouter returned invalid endpoint metadata.",
@@ -197,6 +197,14 @@ export class OpenRouterClient {
           : {}),
       }),
     });
+
+    if (isRecord(payload) && "error" in payload) {
+      throw new OpenRouterError({
+        message: providerMessage(payload, "OpenRouter reported a completion error."),
+        status: 502,
+        code: "provider_completion_error",
+      });
+    }
 
     if (!isRecord(payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
       throw new OpenRouterError({
