@@ -1,4 +1,4 @@
-import { OpenRouterClient, OpenRouterError, isExplicitlyFreeEndpoint, isHealthyEndpoint } from "../../../packages/openrouter-resilience-kit/src/index.js";
+import { OpenRouterClient, OpenRouterError, isExplicitlyFreeEndpoint, isHealthyEndpoint } from "../../../packages/openrouter-resilience-kit/src";
 
 const OPENROUTER_API_URL = "https://openrouter.ai/api/v1";
 
