@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "packages/**"
       - "public/**"
       - "supabase/**"
       - "package.json"
@@ -64,6 +65,12 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/durable_mission_jobs.sql
       - name: TypeScript
         run: npx tsc --noEmit
+      - name: OpenRouter package typecheck
+        run: npx tsc -p packages/openrouter-resilience-kit/tsconfig.json
+      - name: OpenRouter package build
+        run: npx tsc -p packages/openrouter-resilience-kit/tsconfig.build.json
+      - name: OpenRouter package tests
+        run: node --test packages/openrouter-resilience-kit/test/*.test.mjs
       - name: ESLint
         run: npm run lint
       - name: Next.js production build

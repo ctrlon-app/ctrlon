@@ -42,3 +42,6 @@ next-env.d.ts
 
 # generated Cloudflare Worker types
 cloudflare/mission-scheduler/worker-configuration.d.ts
+
+# Local build output for extracted packages
+packages/**/dist/
