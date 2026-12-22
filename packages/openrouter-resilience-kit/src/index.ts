@@ -5,6 +5,7 @@ export type {
   ChatCompletionInput,
   ChatCompletionResult,
   ChatMessage,
+  FallbackCompletionOptions,
   FreeModelFilterOptions,
   OpenRouterClientOptions,
   OpenRouterEndpoint,
