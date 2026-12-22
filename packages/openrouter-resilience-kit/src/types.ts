@@ -59,7 +59,7 @@ export type ChatCompletionResult = {
 };
 
 export type OpenRouterClientOptions = {
-  apiKey: string;
+  apiKey?: string;
   baseUrl?: string;
   referer?: string;
   appName?: string;
