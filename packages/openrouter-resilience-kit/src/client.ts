@@ -25,7 +25,7 @@ function providerMessage(payload: unknown, fallback: string): string {
 }
 
 export class OpenRouterClient {
-  private readonly apiKey: string;
+  private readonly apiKey?: string;
   private readonly baseUrl: string;
   private readonly referer?: string;
   private readonly appName?: string;
@@ -33,20 +33,22 @@ export class OpenRouterClient {
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: OpenRouterClientOptions) {
-    if (!options.apiKey.trim()) {
-      throw new OpenRouterError({
-        message: "An OpenRouter API key is required.",
-        status: 0,
-        code: "api_key_missing",
-      });
-    }
-
-    this.apiKey = options.apiKey;
+    this.apiKey = options.apiKey?.trim() || undefined;
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.referer = options.referer;
     this.appName = options.appName;
     this.timeoutMs = options.timeoutMs ?? 15_000;
     this.fetchImpl = options.fetch ?? fetch;
+  }
+
+  private requireApiKey(): void {
+    if (!this.apiKey) {
+      throw new OpenRouterError({
+        message: "An OpenRouter API key is required for this operation.",
+        status: 0,
+        code: "api_key_missing",
+      });
+    }
   }
 
   private async request(path: string, init: RequestInit = {}): Promise<unknown> {
@@ -57,7 +59,7 @@ export class OpenRouterClient {
         ...init,
         headers: {
           Accept: "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
+          ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
           ...(this.referer ? { "HTTP-Referer": this.referer } : {}),
           ...(this.appName ? { "X-Title": this.appName } : {}),
           ...init.headers,
@@ -122,6 +124,7 @@ export class OpenRouterClient {
   }
 
   async getKeyUsage(): Promise<OpenRouterKeyUsage> {
+    this.requireApiKey();
     const payload = await this.request("/key");
     if (!isRecord(payload) || !isRecord(payload.data)) {
       throw new OpenRouterError({
@@ -182,6 +185,7 @@ export class OpenRouterClient {
   }
 
   async createChatCompletion(input: ChatCompletionInput): Promise<ChatCompletionResult> {
+    this.requireApiKey();
     const payload = await this.request("/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
