@@ -6,22 +6,67 @@ A TypeScript toolkit for reliable integrations with the OpenRouter API.
 
 ## Intended scope
 
-The first release is intentionally OpenRouter-specific. It is planned to provide:
+The first release is intentionally OpenRouter-specific. It provides:
 - Typed model catalog access.
 - Endpoint health evaluation.
 - API key quota metadata.
 - Typed provider errors.
 - Configurable chat completion requests.
+- Opt-in retry and explicitly selected model fallback.
 
-The package is being extracted from engineering work in CTRLON.APP. It is designed to be usable independently and will not depend on CTRLON, Next.js, Supabase, or mission orchestration.
+The package is being extracted from engineering work in CTRLON.APP. It is designed to be usable independently and does not depend on CTRLON, Next.js, Supabase, or mission orchestration.
 
 ## Design constraints
 
 - No environment-variable reads inside the library.
 - API keys are supplied by the consuming application at runtime.
 - Fetch, timeout, and request metadata are configurable.
-- No hidden paid fallback or product-specific cost policy.
-- Network behavior is testable through an injected fetch implementation.
+- No implicit model switching or paid/free policy.
+- Network failures are not retried automatically: the provider may already have processed and billed the request.
+- Retry and fallback behavior must be explicitly configured by the caller.
+
+## API example
+
+```ts
+import { OpenRouterClient } from "openrouter-resilience-kit";
+
+const client = new OpenRouterClient({
+  apiKey: process.env.OPENROUTER_API_KEY!,
+  referer: "https://your-app.example",
+  appName: "Your application",
+  timeoutMs: 12_000,
+});
+
+const models = await client.listModels("reasoning");
+const usage = await client.getKeyUsage();
+
+const result = await client.createChatCompletion({
+  model: "openai/model-id",
+  messages: [{ role: "user", content: "Hello" }],
+});
+
+console.log({ modelCount: models.length, usage, answer: result.content });
+```
+
+### Explicit fallback and retry
+
+Fallback models are never selected automatically. Supply the ordered list and retry count at the call site:
+
+```ts
+const result = await client.createChatCompletionWithFallback(
+  {
+    model: "openai/primary-model",
+    messages: [{ role: "user", content: "Hello" }],
+  },
+  {
+    fallbackModels: ["anthropic/backup-model"],
+    maxAttemptsPerModel: 2,
+    retryDelayMs: 300,
+  },
+);
+```
+
+Only configured HTTP rate-limit/server responses are retried. Authentication and request errors are terminal. Network failures are not retried because the completion may already have been processed upstream.
 
 ## Installation
 
