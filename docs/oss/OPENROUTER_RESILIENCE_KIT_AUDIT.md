@@ -1,0 +1,77 @@
+# OpenRouter Resilience Kit: extraction audit
+
+Status: preparation branch; not a release approval.
+
+## Repository baseline
+
+- Source repository: `ctrlon-app/ctrlon`
+- Baseline branch: `main`
+- Baseline commit inspected: `38254dafd077926563b48865532d3bcdee2d0728`
+- Repository visibility: public
+- Maintainer access observed: admin, maintain, push
+- The repository root currently has no `LICENSE` file.
+- The root README is still primarily the Next.js starter README.
+- Root package metadata marks the application package as private.
+- The root TypeScript configuration is strict.
+- An existing GitHub Actions workflow runs application checks (TypeScript, ESLint, Next.js build) and a PostgreSQL-backed SQL test.
+- No dedicated OpenRouter unit-test suite was found in the code-search results. This is not proof that no related tests exist elsewhere.
+
+## Existing OpenRouter implementation
+
+Primary source: `src/lib/ai/openrouter.ts`.
+
+Observed capabilities:
+- OpenRouter model catalog lookup.
+- Free text model filtering based on explicit zero prompt/completion pricing.
+- Endpoint health checks and uptime threshold.
+- API key usage and free daily request quota lookup.
+- Chat completion requests.
+- Provider error normalization and rate-limit classification.
+- Retry and fallback logic, including a no-reasoning retry and OpenRouter free-router fallback.
+
+Current product coupling that must not cross the package boundary:
+- `process.env.OPENROUTER_API_KEY` is read inside the module.
+- Product-specific `HTTP-Referer` and `X-Title: CTRLON` headers.
+- German CTRLON-specific user-facing error messages.
+- The `createFreeOpenRouterCompletion` flow and its mission-oriented fallback behavior.
+- Product decisions such as zero-price-only execution.
+
+The package must instead receive credentials, fetch implementation, request metadata, timeouts, and routing policy through explicit options. It must not read environment variables or depend on Next.js, Supabase, mission state, or CTRLON UI code.
+
+## Proposed first package boundary
+
+`packages/openrouter-resilience-kit`
+
+Initial scope:
+- Typed OpenRouter model and endpoint metadata.
+- Model catalog client.
+- Endpoint health evaluation.
+- Key quota metadata client.
+- Typed provider errors.
+- Completion client with configurable request metadata and timeout.
+
+Deferred from the first package release:
+- CTRLON mission orchestration.
+- CTRLON-specific zero-cost business policy.
+- Preferred model lists tied to product workflows.
+- Product-specific user messages and HTTP response mapping.
+- Multi-provider abstractions.
+
+## License and provenance gate
+
+The intended license is Apache-2.0 and the stated intended rights holder is the maintainer personally. Before adding the license or publishing a release, verify:
+1. The maintainer's legal name for the copyright notice.
+2. That the extracted implementation is personally owned and not subject to employer, contractor, or company assignment.
+3. Whether prior contributions or third-party code require attribution or permission.
+4. Whether any applicable dependency license or upstream terms affect distribution.
+
+The repository currently has no root license. This preparation branch does not add a license to the whole CTRLON application. Apache-2.0 is intended to apply only to the package directory once the provenance review is complete.
+
+## Verification still required
+
+- Full repository tree and history review, including historical secrets and third-party contributions.
+- Complete call-site and dependency review for every extracted symbol.
+- Add package-level unit tests using mocked fetch responses.
+- Add package CI checks and ensure the root workflow triggers for package changes.
+- Run package typecheck, tests, build, and the full CTRLON application checks.
+- Review generated package contents before any npm publication.
