@@ -245,11 +245,14 @@ export class OpenRouterClient {
         : "";
 
     if (!content.trim()) {
+      const reasoningPresent = (typeof choice.message.reasoning === "string" && choice.message.reasoning.length > 0)
+        || (Array.isArray(choice.message.reasoning_details) && choice.message.reasoning_details.length > 0);
       throw new OpenRouterError({
         message: "OpenRouter returned no user-facing text content.",
         status: 502,
         code: typeof choice.message.refusal === "string" ? "model_refusal"
           : Array.isArray(choice.message.tool_calls) && choice.message.tool_calls.length > 0 ? "tool_call_without_text"
+          : reasoningPresent ? "reasoning_without_text"
           : choice.finish_reason === "length" ? "completion_truncated"
           : "empty_completion",
       });
