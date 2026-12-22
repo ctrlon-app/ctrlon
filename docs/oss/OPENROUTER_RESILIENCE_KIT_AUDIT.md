@@ -107,3 +107,15 @@ A first adapter pass delegated model catalog lookup, endpoint metadata/health ev
 Changing the import to an extensionless path did not resolve the production-build failure. The application module was therefore restored byte-for-byte from the baseline `main` version. No CTRLON runtime changes remain in this branch.
 
 Decision: keep the package isolated until it is integrated through a proper package/workspace boundary and a reproducible Next.js build passes. Do not merge an application integration that fails the production build. The package's own checks had already passed independently.
+
+
+## Dependency audit (2026-12-22)
+
+A local `npm audit` against the repository lockfile reported two transitive development-tool advisories:
+- Critical: `cross-spawn@7.0.6`, pulled in by ESLint.
+  - GHSA-ghv9-86vm-4v8m
+  - GHSA-m6qr-m48x-3xhh
+  - GHSA-w3gc-668g-rf8f
+- Low: `minimatch@11.0.9`, pulled in by the TypeScript ESLint parser.
+
+The dependency tree places both in the lint/type-tooling chain, not in the application's direct runtime dependencies. npm reports a fix as available for both. They have not been changed in this extraction branch because updating the application's dependency lockfile is a separate maintenance change and should receive its own validation. Re-run `npm audit` after that update and confirm the exact resolved versions.
