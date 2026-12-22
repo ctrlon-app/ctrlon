@@ -1,5 +1,3 @@
-import { OpenRouterClient, OpenRouterError, isExplicitlyFreeEndpoint, isHealthyEndpoint } from "../../../packages/openrouter-resilience-kit/src";
-
 const OPENROUTER_API_URL = "https://openrouter.ai/api/v1";
 
 export type OpenRouterModel = {
@@ -30,25 +28,6 @@ export class AIProviderError extends Error {
   }
 }
 
-function getOpenRouterClient(timeoutMs = 15000) {
-  return new OpenRouterClient({
-    apiKey: process.env.OPENROUTER_API_KEY,
-    referer: process.env.NEXT_PUBLIC_APP_URL ?? "https://ctrlon.app",
-    appName: "CTRLON",
-    timeoutMs,
-  });
-}
-
-function toAIProviderError(error: unknown, fallbackMessage: string): AIProviderError {
-  if (error instanceof OpenRouterError) {
-    if (error.code === "api_key_missing") {
-      return new AIProviderError("Der OpenRouter-Zugang ist noch nicht konfiguriert.", 503, "provider_not_configured");
-    }
-    return new AIProviderError(error.message, error.status || 502, error.code);
-  }
-  return new AIProviderError(fallbackMessage, 502, "provider_request_failed");
-}
-
 function getApiKey() {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) {
@@ -58,19 +37,60 @@ function getApiKey() {
 }
 
 export async function listOpenRouterModels(query?: string, timeoutMs = 15000): Promise<OpenRouterModel[]> {
-  try {
-    return await getOpenRouterClient(timeoutMs).listModels(query);
-  } catch (error) {
-    throw toAIProviderError(error, "Die Modellliste von OpenRouter ist derzeit nicht erreichbar.");
+  const params = new URLSearchParams({
+    output_modalities: "text",
+    input_modalities: "text",
+    endpoints: "/api/v1/chat/completions",
+    limit: "100",
+    sort: "newest",
+  });
+  if (query) params.set("q", query);
+
+  const response = await fetch(`${OPENROUTER_API_URL}/models?${params.toString()}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (!response.ok) {
+    throw new AIProviderError("Die Modellliste von OpenRouter ist derzeit nicht erreichbar.", 502, "model_catalog_unavailable");
   }
+
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== "object" || !("data" in payload) || !Array.isArray(payload.data)) {
+    throw new AIProviderError("OpenRouter hat eine unerwartete Modellliste geliefert.", 502, "invalid_model_catalog");
+  }
+
+  return (payload.data as OpenRouterModel[])
+    .filter((model) => typeof model.id === "string" && typeof model.name === "string");
 }
 
 async function hasHealthyFreeChatEndpoint(modelId: string): Promise<boolean> {
   try {
-    const endpoints = await getOpenRouterClient(3500).listEndpoints(modelId);
-    return endpoints.some((endpoint) =>
-      isHealthyEndpoint(endpoint) && isExplicitlyFreeEndpoint(endpoint),
-    );
+    const response = await fetch(`${OPENROUTER_API_URL}/models/${modelId}/endpoints`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) return false;
+    const payload = await response.json() as {
+      data?: {
+        endpoints?: Array<{
+          status?: number;
+          uptime_last_30m?: number | null;
+          pricing?: { prompt?: string; completion?: string };
+        }>;
+      };
+    };
+    return (payload.data?.endpoints ?? []).some((endpoint) => {
+      const prompt = Number(endpoint.pricing?.prompt);
+      const completion = Number(endpoint.pricing?.completion);
+      const uptime = endpoint.uptime_last_30m;
+      return endpoint.status === 0
+        && Number.isFinite(prompt) && Number.isFinite(completion)
+        && prompt === 0 && completion === 0
+        && (uptime == null || uptime >= 80);
+    });
   } catch {
     return false;
   }
@@ -140,12 +160,33 @@ export type OpenRouterKeyUsage = {
 };
 
 export async function getOpenRouterKeyUsage(): Promise<OpenRouterKeyUsage | null> {
-  if (!process.env.OPENROUTER_API_KEY) return null;
-  try {
-    return await getOpenRouterClient(4000).getKeyUsage();
-  } catch (error) {
-    throw toAIProviderError(error, "OpenRouter-Key-Metadaten konnten nicht geladen werden.");
-  }
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return null;
+  const response = await fetch(`${OPENROUTER_API_URL}/key`, {
+    headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(4000),
+  });
+  const payload = await response.json().catch(() => null) as {
+    data?: {
+      is_free_tier?: boolean;
+      free_model_daily_requests?: { used?: number; limit?: number; remaining?: number };
+      limit?: number | null;
+      limit_remaining?: number | null;
+      limit_reset?: string | null;
+    };
+  } | null;
+  if (!response.ok || !payload?.data) throw new Error("OpenRouter-Key-Metadaten konnten nicht geladen werden.");
+  const daily = payload.data.free_model_daily_requests;
+  return {
+    isFreeTier: payload.data.is_free_tier,
+    freeModelDailyRequests: daily && typeof daily.used === "number" && typeof daily.limit === "number" && typeof daily.remaining === "number"
+      ? { used: daily.used, limit: daily.limit, remaining: daily.remaining }
+      : undefined,
+    limit: payload.data.limit,
+    limitRemaining: payload.data.limit_remaining,
+    limitReset: payload.data.limit_reset,
+  };
 }
 
 export async function createOpenRouterCompletion(input: {
