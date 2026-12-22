@@ -115,7 +115,7 @@ The host application remains responsible for authorization, spending approval, c
 
 Create a new, independent public repository named `ctrlon-execution-core`. Do not add a license to the existing `ctrlon-app/ctrlon` repository and do not change its visibility.
 
-Recommended initial license: MIT, subject to a final review of ownership and any copied or derived code. Apache-2.0 is a valid alternative if explicit patent terms are preferred. Choose one license before publishing the first source release; do not dual-license casually.
+License decision: defer public licensing until the package boundary, code provenance and intended adoption model are confirmed. MIT is the default recommendation if the priority is frictionless reuse and broad adoption, including commercial use. Apache-2.0 is preferable if an explicit patent grant and contributor patent terms are important. Neither license improves programme eligibility by itself. Once source is publicly distributed under a license, downstream recipients can generally rely on that grant; do not treat the license as a reversible experiment or choose it based on whether a Claude application succeeds.
 
 Before the first public commit:
 - ensure every published line is newly written or clearly owned by the project;
@@ -178,9 +178,9 @@ The existing CTRLON repository is not the package repository and remains the pro
 
 ## 8. Anthropic OSS programme: factual position
 
-A new repository or license does not make the maintainer eligible by itself. The programme's general requirements include a GitHub account at least two years old, recent public OSS activity and maintaining or contributing to an OSI-approved project. The CTRLON GitHub account was created in November 2026, so the two-year account-age condition is not met today. A new package cannot retroactively cure that condition or change the facts at the time of the already-submitted application.
+The applicant reports having worked on multiple projects for more than two years; the CTRLON project and the dedicated GitHub account `ctrlon-app` were only created in November 2026. These are separate facts. Anthropic's two-year condition applies to the GitHub account used to authenticate the application, not to the age of CTRLON or the applicant's general software experience. If the application was authenticated with `ctrlon-app`, this account-age condition is not met. If an older GitHub account was used, its creation date and standing must be checked instead. Prior project work may also be relevant to the public-activity and OSI-license requirements, but only where public GitHub evidence shows qualifying contributions to an OSI-licensed project. Do not assume that general project experience alone satisfies those requirements. A newly created repository cannot retroactively change the account or contribution facts at the time of the already-submitted application.
 
-The numeric contribution tracks and Ecosystem Impact Track require genuine, independently verifiable evidence. A newly published package with no downstream use does not establish ecosystem impact. Treat this project as a real engineering contribution first; reassess programme eligibility only when all general conditions and a qualifying contribution path are demonstrably met.
+The numeric contribution tracks and Ecosystem Impact Track require genuine, independently verifiable evidence. A newly published package with no downstream use does not establish ecosystem impact. Reassess eligibility using the actual GitHub identity used in the submitted application and verifiable contribution history; do not make a second submission merely to accelerate review.
 
 ## 9. Open decisions
 
