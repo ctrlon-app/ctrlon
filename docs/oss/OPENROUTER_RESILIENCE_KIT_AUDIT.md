@@ -84,3 +84,17 @@ The GitHub commit history for `src/lib/ai/openrouter.ts` returned 38 commits. Th
 This is useful provenance evidence, but it is not legal proof of personal copyright ownership. The GitHub account identity and commit email do not establish whether the code was created outside employment/contractor obligations or whether any assignment applies.
 
 The root repository has no `LICENSE` file. Public visibility alone does not grant permission to reuse or relicense its code. The planned standalone package should therefore be treated as an independently implemented extraction until ownership and provenance are confirmed. Avoid copying code from files with unclear authorship or third-party origin.
+
+
+## Integration status
+
+The CTRLON adapter now delegates these shared OpenRouter operations to the package:
+- Public model catalog lookup.
+- Endpoint metadata lookup and healthy/free endpoint evaluation.
+- API key usage and quota metadata.
+
+CTRLON-specific policy remains in `src/lib/ai/openrouter.ts`, including preferred free-model ordering, the zero-cost execution rule, mission fallback orchestration, and localized application errors.
+
+Chat completion transport is intentionally still in the existing CTRLON module. Its current error mapping retains provider metadata, daily free-quota classification, generation diagnostics, and reasoning-specific recovery behavior. Move it only after the package API has equivalent test coverage and the adapter preserves those semantics.
+
+The package remains a pre-release module inside the source repository while a standalone repository location is decided. No application behavior has been changed by the extraction work.
