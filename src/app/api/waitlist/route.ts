@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createRateLimiter, getClientIp } from "@/lib/rate-limit";
+import { createDistributedRateLimiter, getClientIp, type RpcCapableClient } from "@/lib/rate-limit";
+import { getAdminClient } from "@/lib/server/core";
 import { supabaseAdmin } from "@/lib/supabase";
 
 const DEFAULT_FOUNDING_LIMIT = 100;
@@ -12,9 +13,11 @@ const ALLOWED_INTERESTS = [
   "Workflows",
 ] as const;
 
-const checkWaitlistRateLimit = createRateLimiter({
+const checkWaitlistRateLimit = createDistributedRateLimiter({
   maxRequests: 10,
   windowMs: 10 * 60 * 1000,
+  namespace: "waitlist",
+  getClient: () => getAdminClient() as RpcCapableClient | null,
 });
 
 const waitlistSchema = z.object({
@@ -67,7 +70,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
-  const rate = checkWaitlistRateLimit(ip);
+  const rate = await checkWaitlistRateLimit(ip);
   if (!rate.allowed) {
     return NextResponse.json(
       { error: "Zu viele Anfragen. Bitte versuche es später erneut." },

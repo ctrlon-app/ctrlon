@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Archivierte fremde Stray-Dateien (nicht Teil des Routenbaums)
+    "archive/**",
   ]),
 ]);
 

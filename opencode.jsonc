@@ -1,0 +1,71 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Projektlokale Konfiguration für CTRLON.APP.
+  // Nur verifizierte, kostenfreie Provider/Modelle (Kosten 0/0 laut Modellkatalog).
+  // Kostenpflichtige/unbekannte Provider (openai) werden per Policy ausgeschlossen.
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "default_agent": "build",
+  "subagent_depth": 1,
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" },
+    { "action": "read", "resource": "*.env", "effect": "ask" },
+    { "action": "read", "resource": "*.env.*", "effect": "ask" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
+    { "action": "shell", "resource": "git clean *", "effect": "deny" },
+    { "action": "shell", "resource": "supabase db reset *", "effect": "deny" },
+    { "action": "shell", "resource": "vercel *", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "subagent", "resource": "*", "effect": "deny" }
+  ],
+  "providers": {
+    "apinex": {
+      "name": "APInex",
+      "env": ["APINEX_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.apinex.bond/v1"
+      },
+      "models": {
+        "free/deepseek-v4.1-flash": { "name": "DeepSeek V4.1 Flash" },
+        "free/glm-5.3-flash": { "name": "GLM 5.3 Flash" },
+        "free/gpt-6-luna": { "name": "GPT-6 Luna" },
+        "free/qwen-3.8-max": { "name": "Qwen 3.8 Max" },
+        "free/kimi-k3": { "name": "Kimi K3" },
+        "free/minimax-m3.1-flash": { "name": "MiniMax M3.1 Flash" }
+      }
+    }
+  },
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "opencode", "effect": "allow" },
+    { "action": "provider.use", "resource": "nvidia", "effect": "allow" },
+    { "action": "provider.use", "resource": "apinex", "effect": "allow" }
+  ],
+  "agents": {
+    "build": {
+      "model": "apinex/free/deepseek-v4.1-flash"
+    },
+    "architect": {
+      "model": "apinex/free/qwen-3.8-max"
+    },
+    "reviewer": {
+      "model": "apinex/free/kimi-k3"
+    },
+    "security": {
+      "model": "nvidia/moonshotai/kimi-k3.1-pro#high"
+    },
+    "researcher": {
+      "model": "apinex/free/glm-5.3-flash"
+    },
+    "innovator": {
+      "model": "apinex/free/minimax-m3.1-flash"
+    },
+    "benchmark": {
+      "model": "nvidia/qwen/qwen4-35b-a3b#thinking"
+    }
+  }
+}

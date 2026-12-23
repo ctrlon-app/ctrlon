@@ -2,11 +2,9 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import AppHeader from "@/components/AppHeader";
 
 function formatChatError(error: Error): string {
   const message = error.message.toLowerCase();
@@ -20,9 +18,7 @@ function formatChatError(error: Error): string {
 }
 
 export default function ChatPage() {
-  const router = useRouter();
   const [input, setInput] = useState("");
-  const [signingOut, setSigningOut] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const { messages, sendMessage, status, error, stop, clearError } = useChat({
@@ -65,14 +61,6 @@ export default function ChatPage() {
       event.preventDefault();
       await submitMessage();
     }
-  }
-
-  async function handleLogout() {
-    setSigningOut(true);
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
   }
 
   const form = (
@@ -139,35 +127,7 @@ export default function ChatPage() {
       <div className="pointer-events-none absolute right-[-180px] top-1/3 h-[600px] w-[600px] rounded-full bg-fuchsia-600/35 blur-[140px]" />
       <div className="pointer-events-none absolute left-[-180px] top-2/3 h-[600px] w-[600px] rounded-full bg-indigo-600/40 blur-[140px]" />
 
-      <header className="relative z-10 flex w-full items-center justify-between px-0 py-6 sm:py-8">
-        <Link href="/" aria-label="CTRLON Startseite">
-          <Image
-            src="/ai-logo.png"
-            alt="CTRLON"
-            width={120}
-            height={113}
-            priority
-            className="h-[4.5rem] w-auto drop-shadow-[0_0_24px_rgba(139,92,246,0.6)] transition hover:brightness-110 sm:h-24"
-          />
-        </Link>
-
-        <nav className="flex items-center gap-5 text-sm">
-          <Link
-            href="/"
-            className="text-violet-300 transition hover:text-violet-200"
-          >
-            Zur Startseite
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={signingOut}
-            className="rounded-lg border border-violet-300/20 bg-white/5 px-3 py-1.5 text-violet-200 transition hover:bg-white/10 disabled:opacity-50"
-          >
-            {signingOut ? "Abmelden…" : "Abmelden"}
-          </button>
-        </nav>
-      </header>
+      <AppHeader />
 
       {isEmpty ? (
         <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center pb-32">

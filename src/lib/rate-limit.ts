@@ -7,10 +7,20 @@ export type RateLimitResult = {
   retryAfterSeconds: number;
 };
 
+export type RateLimitCheck = (
+  key: string
+) => RateLimitResult | Promise<RateLimitResult>;
+
+export interface RpcCapableClient {
+  rpc: (
+    fn: string,
+    args: Record<string, unknown>
+  ) => PromiseLike<{ data: unknown; error: unknown }>;
+}
+
 /**
- * Einfacher In-Memory-Sliding-Window-Limiter als Single-Instance-Basis.
- * Hinweis: Für Multi-Instance-/Serverless-Produktion auf Upstash Redis
- * oder Supabase-basiertes Rate-Limiting erweitern.
+ * Einfacher In-Memory-Sliding-Window-Limiter als Single-Instance-Basis
+ * und Fallback, falls der verteilte Limiter (DB) nicht verfügbar ist.
  */
 export function createRateLimiter(options: {
   maxRequests: number;
@@ -63,6 +73,58 @@ export function createRateLimiter(options: {
     prune(now);
 
     return { allowed: true, retryAfterSeconds: 0 };
+  };
+}
+
+/**
+ * Verteilter Limiter über die Datenbank (RPC `ctrlon_rate_limit_hit`).
+ * Fällt nur dann auf den In-Memory-Limiter zurück, wenn die Migration noch
+ * nicht angewendet wurde oder der Admin-Client nicht verfügbar ist.
+ * Bei unerwarteten Fehlern wird bewusst fallback genutzt, damit ein
+ * Limiter-Ausfall nicht die gesamte Anwendung blockiert.
+ */
+export function createDistributedRateLimiter(options: {
+  maxRequests: number;
+  windowMs: number;
+  namespace?: string;
+  getClient?: () => RpcCapableClient | null;
+  maxBuckets?: number;
+}): (key: string) => Promise<RateLimitResult> {
+  const fallback = createRateLimiter(options);
+  const namespace = options.namespace ?? "default";
+  const { maxRequests, windowMs } = options;
+
+  return async function check(key: string): Promise<RateLimitResult> {
+    const client = options.getClient?.() ?? null;
+    if (client) {
+      try {
+        const result = await client.rpc("ctrlon_rate_limit_hit", {
+          p_key: `${namespace}:${key}`.slice(0, 300),
+          p_max: maxRequests,
+          p_window_ms: windowMs,
+        });
+        const data = result?.data as
+          | { allowed?: unknown; retry_after_seconds?: unknown }
+          | null
+          | undefined;
+        if (
+          !result?.error &&
+          data &&
+          typeof data === "object" &&
+          typeof data.allowed === "boolean"
+        ) {
+          const retry = Number(data.retry_after_seconds);
+          return {
+            allowed: data.allowed,
+            retryAfterSeconds:
+              Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : 0,
+          };
+        }
+      } catch {
+        // Fallback unten
+      }
+    }
+    return fallback(key);
   };
 }
 

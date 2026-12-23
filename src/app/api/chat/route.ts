@@ -1,7 +1,11 @@
 import { streamText, type UIMessage, convertToModelMessages } from "ai";
 import { z } from "zod";
-import { createRateLimiter } from "@/lib/rate-limit";
+import { createDistributedRateLimiter, type RpcCapableClient } from "@/lib/rate-limit";
+import { getAdminClient } from "@/lib/server/core";
 import { createClient } from "@/lib/supabase/server";
+import { loadUserAIContext } from "@/lib/server/context";
+import { selectChatModel } from "@/lib/ai/chat-policy";
+import { createOpenAICompatibleChatModel } from "@/lib/ai/openai-compatible-model";
 
 export const maxDuration = 30;
 
@@ -10,9 +14,11 @@ const MAX_PART_CHARS = 8000;
 const MAX_TOTAL_CHARS = 32000;
 const MAX_OUTPUT_TOKENS = 1024;
 
-const checkChatRateLimit = createRateLimiter({
+const checkChatRateLimit = createDistributedRateLimiter({
   maxRequests: 20,
   windowMs: 5 * 60 * 1000,
+  namespace: "chat",
+  getClient: () => getAdminClient() as RpcCapableClient | null,
 });
 
 const textPartSchema = z.object({
@@ -43,6 +49,8 @@ const messageSchema = z.object({
   parts: z.array(partSchema).min(1).max(30),
 });
 
+// Unbekannte Client-Felder (z. B. ein manipuliertes `model`) werden von Zod
+// verworfen und nie für die Modellwahl verwendet.
 const chatRequestSchema = z.object({
   messages: z.array(messageSchema).min(1).max(MAX_MESSAGES),
 });
@@ -68,7 +76,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Nicht angemeldet." }, { status: 401 });
   }
 
-  const rate = checkChatRateLimit(user.id);
+  const rate = await checkChatRateLimit(user.id);
   if (!rate.allowed) {
     return Response.json(
       {
@@ -79,13 +87,6 @@ export async function POST(req: Request) {
         status: 429,
         headers: { "Retry-After": String(rate.retryAfterSeconds) },
       }
-    );
-  }
-
-  if (!process.env.AI_GATEWAY_API_KEY) {
-    return Response.json(
-      { error: "KI-Dienst ist derzeit nicht konfiguriert." },
-      { status: 503 }
     );
   }
 
@@ -120,9 +121,35 @@ export async function POST(req: Request) {
     );
   }
 
-  // Hinweis: Aktuell noch über Vercel AI Gateway (vor OpenRouter-/free_only-Migration).
-  // Modell per Env überschreibbar; Kosten pro Aufruf durch maxOutputTokens + Rate-Limit begrenzt.
-  const model = process.env.CTRLON_CHAT_MODEL ?? "openai/gpt-4o-mini";
+  // Modellwahl ausschließlich serverseitig nach den verbindlichen Kostenregeln
+  // des AI Core (CTRLON_COST_MODE, CTRLON_ALLOW_PAID_FALLBACK, Policies).
+  let model;
+  try {
+    const context = await loadUserAIContext(supabase, user.id);
+    const selection = selectChatModel({
+      env: process.env,
+      providers: context.providers,
+      catalog: context.catalog,
+      requireEuOrZeroRetention: context.requireEuOrZeroRetention,
+    });
+    if (!selection.ok) {
+      return Response.json(
+        { error: selection.error, code: selection.code },
+        { status: selection.status }
+      );
+    }
+    model = createOpenAICompatibleChatModel({
+      provider: selection.provider,
+      model: selection.model,
+      env: process.env,
+    });
+  } catch {
+    console.error("CHAT MODEL SELECTION ERROR");
+    return Response.json(
+      { error: "KI-Dienst ist derzeit nicht verfügbar." },
+      { status: 503 }
+    );
+  }
 
   try {
     const modelMessages = await convertToModelMessages(
