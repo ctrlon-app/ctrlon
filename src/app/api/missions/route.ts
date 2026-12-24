@@ -129,6 +129,9 @@ export async function POST(request: Request) {
     .from("missions")
     .insert({
       user_id: auth.user.id,
+      // Legacy production schema still requires a short title.
+      // Keep the full instruction in goal and derive a display title safely.
+      title: goal.trim().replace(/\\s+/g, " ").slice(0, 180),
       goal,
       task_type,
       cost_mode,
