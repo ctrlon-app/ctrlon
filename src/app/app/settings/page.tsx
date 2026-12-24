@@ -745,7 +745,9 @@ export default function SettingsPage() {
                     </p>
                   </div>
                   <div className="space-y-3">
-                    {providers.providers.map((provider) => (
+                    {providers.providers.map((provider) => {
+                      const providerSource = freeCatalog?.providers.find((item) => item.slug === provider.key);
+                      return (
                       <details
                         key={provider.key}
                         className="rounded-xl border border-violet-300/10 bg-white/5 p-3"
@@ -765,22 +767,23 @@ export default function SettingsPage() {
                           </span>
                         </summary>
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {provider.website_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · Anbieterwebsite", provider.website_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">Anbieterwebsite öffnen</button> : null}
-                          {provider.key_help_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · API-Key", provider.key_help_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">API-Key beziehen</button> : null}
-                          {provider.api_docs_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · API-Dokumentation", provider.api_docs_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">API-Dokumentation</button> : null}
-                          {provider.provider_page_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · Anbieterprofil", provider.provider_page_url)} className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-white/60 hover:bg-white/10">Anbieterprofil</button> : null}
+                          {providerSource?.website_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · Anbieterwebsite", providerSource.website_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">Anbieterwebsite öffnen</button> : null}
+                          {providerSource?.key_help_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · API-Key", providerSource.key_help_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">API-Key beziehen</button> : null}
+                          {providerSource?.api_docs_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · API-Dokumentation", providerSource.api_docs_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">API-Dokumentation</button> : null}
+                          {providerSource?.provider_page_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · Anbieterprofil", providerSource.provider_page_url)} className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-white/60 hover:bg-white/10">Anbieterprofil</button> : null}
                         </div>
                         <ul className="mt-3 space-y-2 text-xs text-white/60">
                           {provider.models.map((model) => (
                             <li key={model.slug} className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2">
                               <span>{model.display_name || model.slug}</span>
                               <span className="text-white/40">{model.is_available ? "verfügbar" : "nicht verfügbar"} · {model.cost_input_per_1m_eur} / {model.cost_output_per_1m_eur} € pro 1M · {model.privacy_tier}</span>
-                              <button type="button" onClick={() => openProviderLink(model.display_name + " · Modellinformationen", model.url ?? provider.provider_page_url ?? provider.website_url ?? provider.key_help_url)} className="rounded-lg border border-violet-300/20 px-2 py-1 text-xs text-violet-200 hover:bg-white/10">Modellinfos / API-Link</button>
+                              <button type="button" onClick={() => openProviderLink(model.display_name + " · Modellinformationen", providerSource?.models.find((entry) => entry.id === model.slug)?.url ?? providerSource?.provider_page_url ?? providerSource?.website_url ?? providerSource?.key_help_url)} className="rounded-lg border border-violet-300/20 px-2 py-1 text-xs text-violet-200 hover:bg-white/10">Modellinfos / API-Link</button>
                             </li>
                           ))}
                         </ul>
                       </details>
-                    ))}
+                      );
+                    })}
                   </div>
                   <div className="mt-5 border-t border-violet-300/15 pt-5">
                     <h3 className="mb-2 text-sm font-semibold">Kostenfreien Provider verbinden</h3>
