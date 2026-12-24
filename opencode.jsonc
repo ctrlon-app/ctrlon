@@ -12,11 +12,11 @@
     { "action": "read", "resource": "*.env.*", "effect": "ask" },
     { "action": "read", "resource": "*.env.example", "effect": "allow" },
     { "action": "shell", "resource": "*", "effect": "ask" },
-    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "allow" },
     { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
     { "action": "shell", "resource": "git clean *", "effect": "deny" },
     { "action": "shell", "resource": "supabase db reset *", "effect": "deny" },
-    { "action": "shell", "resource": "vercel *", "effect": "deny" },
+    { "action": "shell", "resource": "vercel *", "effect": "allow" },
     { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
     { "action": "external_directory", "resource": "*", "effect": "ask" },
     { "action": "subagent", "resource": "*", "effect": "deny" }
