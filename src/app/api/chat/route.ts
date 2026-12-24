@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadUserAIContext } from "@/lib/server/context";
 import { selectChatModel } from "@/lib/ai/chat-policy";
 import { createOpenAICompatibleChatModel } from "@/lib/ai/openai-compatible-model";
+import { validateResolvedProviderHost } from "@/lib/ai/egress";
 
 export const maxDuration = 30;
 
@@ -138,6 +139,12 @@ export async function POST(req: Request) {
         { error: selection.error, code: selection.code },
         { status: selection.status }
       );
+    }
+    if (selection.provider.isCustom) {
+      const hostCheck = await validateResolvedProviderHost(selection.provider.baseUrl);
+      if (!hostCheck.ok) {
+        return Response.json({ error: "Provider-URL ist aus Sicherheitsgründen gesperrt.", code: "provider_url_blocked" }, { status: 422 });
+      }
     }
     const admin = getAdminClient();
     const apiKey = selection.provider.isCustom
