@@ -7,56 +7,11 @@ import type {
 } from "./types.ts";
 import type { EnvLike } from "./pricing.ts";
 
-const APINEX_MODELS: Array<{
-  modelId: string;
-  displayName: string;
-  strengths: string[];
-  qualityScore: number;
-  contextLength: number;
-}> = [
-  {
-    modelId: "free/deepseek-v4.1-flash",
-    displayName: "DeepSeek V4.1 Flash",
-    strengths: ["general", "text", "analysis", "code", "generate_result"],
-    qualityScore: 0.82,
-    contextLength: 128000,
-  },
-  {
-    modelId: "free/glm-5.3-flash",
-    displayName: "GLM 5.3 Flash",
-    strengths: ["research", "recherche", "text", "read_document", "web_search"],
-    qualityScore: 0.78,
-    contextLength: 128000,
-  },
-  {
-    modelId: "free/gpt-6-luna",
-    displayName: "GPT-6 Luna",
-    strengths: ["general", "text", "writing", "generate_result"],
-    qualityScore: 0.8,
-    contextLength: 128000,
-  },
-  {
-    modelId: "free/qwen-3.8-max",
-    displayName: "Qwen 3.8 Max",
-    strengths: ["planning", "analyse", "analysis", "architecture", "plan", "select_model"],
-    qualityScore: 0.86,
-    contextLength: 128000,
-  },
-  {
-    modelId: "free/kimi-k3",
-    displayName: "Kimi K3",
-    strengths: ["review", "analysis", "analyse", "automation", "analyze"],
-    qualityScore: 0.84,
-    contextLength: 128000,
-  },
-  {
-    modelId: "free/minimax-m3.1-flash",
-    displayName: "MiniMax M3.1 Flash",
-    strengths: ["ideation", "automation", "automatisierung", "text", "plan"],
-    qualityScore: 0.75,
-    contextLength: 128000,
-  },
-];
+/** APINEX is one independent OpenAI-compatible provider, never the global router.
+ * Model IDs must be explicitly configured from APINEX's current model catalogue.
+ * No synthetic or assumed model IDs are advertised.
+ */
+
 
 function normalizeTier(value: string | null | undefined): PrivacyTier {
   if (value === "eu_strict" || value === "zero_retention" || value === "standard") {
@@ -188,6 +143,7 @@ export function buildProviderRegistry(
 
   // 1) APInex (kostenfreie Modelle, OpenAI-kompatibel)
   const apinexConnected = Boolean(env.APINEX_API_KEY);
+  const apinexModels = parseModelList(env.CTRLON_APINEX_MODELS);
   providers.push({
     key: "apinex",
     displayName: "APInex",
@@ -198,16 +154,16 @@ export function buildProviderRegistry(
     isConnected: apinexConnected,
     billingMode: "free",
     privacyTier: "standard",
-    models: APINEX_MODELS.map((model) =>
-      makeModel("apinex", model.modelId, model.displayName, {
+    models: apinexModels.map((modelId) =>
+      makeModel("apinex", modelId, modelId, {
         available: apinexConnected,
         billingMode: "free",
         privacyTier: "standard",
         costInputPer1mEur: 0,
         costOutputPer1mEur: 0,
-        strengths: model.strengths,
-        qualityScore: model.qualityScore,
-        contextLength: model.contextLength,
+        strengths: ["general", "text"],
+        qualityScore: 0.5,
+        contextLength: null,
       })
     ),
   });
