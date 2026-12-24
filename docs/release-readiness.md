@@ -45,6 +45,16 @@ getrennt aufgeführt.
 Produktiv ist das Supabase-Projekt `ctrlon` (Region `eu-west-1`). Die
 Schemaerweiterungen wurden in versionierten Migrationen ausgeführt. Die
 Migrationen sind im Repository unter `supabase/migrations/` dokumentiert.
+Ein Reproduzierbarkeitsproblem bleibt: Die zehn älteren Basis-Migrationen aus
+der bereits vorhandenen Supabase-Historie sind im aktuellen Git-Stand nicht
+enthalten. Auch die Waitlist-Tabellenmigration liegt lokal vor, ist aber nicht
+als eigene Version in der Remote-Historie registriert. Die laufende
+Produktionsdatenbank ist davon nicht betroffen; ein vollständiger Neuaufbau
+einer leeren Supabase-Instanz ist damit noch nicht nachgewiesen. Vor einem
+künftigen Neuaufbau muss das historische Basisschema aus Git-Historie oder
+einem geprüften Schema-Dump wiederhergestellt werden. Es wurde kein neues
+Supabase-Projekt angelegt.
+
 
 Die vorhandene Datenstruktur wich von der aktuellen Anwendung ab. Deshalb
 wurde zuerst eine additive Kompatibilitätsschicht ergänzt:
