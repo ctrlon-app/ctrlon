@@ -1,0 +1,8 @@
+CTRLON APP RELEASE PREPARATION BACKUP - $(date)
+Git branch: fix/p0-p1-stabilize
+Git commit: 0c91606 (release: CTRLON v0.1.0 – Complete product release with Learning Engine & Organizations)
+GitHub main: b0da6b5 (behind 3)
+Remotes: origin (fetch/push)
+Supabase migrations: 7 files in supabase/migrations/
+Vercel project: ctrlon-app (settings empty)
+Environment: CTRLON_COST_MODE=free_only, CTRLON_ALLOW_PAID_FALLBACK=false
