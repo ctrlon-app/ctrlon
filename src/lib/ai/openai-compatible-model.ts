@@ -131,13 +131,14 @@ export function createOpenAICompatibleChatModel(options: {
   provider: ProviderConfig;
   model: ModelInfo;
   env?: EnvLike;
+  apiKey?: string;
   fetchImpl?: typeof fetch;
 }): LanguageModel {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
   const { provider, model } = options;
 
-  if (!isAllowedApiKeyEnv(provider.apiKeyEnv)) {
+  if (!provider.isCustom && !isAllowedApiKeyEnv(provider.apiKeyEnv)) {
     throw new Error("Provider verwendet einen nicht zulässigen Schlüsselnamen.");
   }
   if (!/^https:\/\//.test(provider.baseUrl)) {
@@ -146,7 +147,7 @@ export function createOpenAICompatibleChatModel(options: {
   if (!isAllowedCustomBaseUrl(provider.baseUrl)) {
     throw new Error("Provider-URL ist nicht zulässig.");
   }
-  const apiKey = env[provider.apiKeyEnv];
+  const apiKey = provider.isCustom ? options.apiKey : env[provider.apiKeyEnv];
   if (provider.requiresKey && !apiKey) {
     throw new Error("Provider ist nicht konfiguriert.");
   }
