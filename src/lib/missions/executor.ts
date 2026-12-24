@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppSupabaseClient } from "@/lib/server/core";
 import { writeAuditEvent } from "@/lib/server/core";
+import { getProviderSecret } from "@/lib/server/provider-secrets";
 import { loadActivePoliciesDetailed, loadAutonomyLevel } from "./server";
 import { evaluateActionPolicy, evaluateMissionBudget } from "./action-control";
 import { applyMissionSafetyGuards } from "./policy-guard";
@@ -834,12 +835,27 @@ export async function executeMission(input: {
         );
       }
 
+      const providerApiKey = provider.isCustom
+        ? await getProviderSecret(admin, userId, provider.key)
+        : undefined;
+      if (provider.isCustom && !providerApiKey) {
+        return failStep(
+          step,
+          {
+            code: "provider_not_connected",
+            message: "Der gespeicherte Provider-Schlüssel ist nicht verfügbar.",
+          },
+          { modelSlug: selectedModel.slug, agentKey: agent.key }
+        );
+      }
+
       const MAX_MODEL_ATTEMPTS = 2;
       let callResult: Awaited<ReturnType<typeof callModel>> | null = null;
       for (let modelAttempt = 1; modelAttempt <= MAX_MODEL_ATTEMPTS; modelAttempt++) {
         callResult = await callModel({
           provider,
           model: selectedModel,
+          apiKey: providerApiKey ?? undefined,
           system: agent.systemPrompt,
           userPrompt,
           maxOutputTokens: task.maxOutputTokens,
