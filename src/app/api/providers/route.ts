@@ -21,6 +21,7 @@ export async function GET() {
     privacy_requirement_active: context.requireEuOrZeroRetention,
     providers: context.providers.map((provider) => ({
       key: provider.key,
+      is_custom: provider.isCustom === true,
       display_name: provider.displayName,
       kind: provider.kind,
       is_connected: provider.isConnected,
