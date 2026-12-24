@@ -161,7 +161,7 @@ export function routeModel(request: RouteRequest): ModelRouteResult {
     const anyPaid = candidates.some((model) => !isFreeModel(model));
     const reason =
       request.costMode === "free_only" && anyPaid
-        ? "Im Modus free_only ist kein passendes kostenfreies Modell verbunden. Bitte verbinde einen kostenfreien Provider (z. B. APInex) oder ändere den Kostenmodus bewusst."
+        ? "Im Modus free_only ist kein passendes kostenfreies Modell verbunden. Bitte verbinde einen verfügbaren kostenfreien Provider oder ändere den Kostenmodus bewusst."
         : "Kein passendes Modell ist verbunden oder verfügbar. Bitte prüfe die Provider-Verbindungen.";
 
     return {
