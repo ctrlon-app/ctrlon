@@ -232,9 +232,8 @@ export function buildProviderRegistry(
     const key = row.provider_key;
     if (!key || providers.some((provider) => provider.key === key)) continue;
     // Nur erlaubte Env-Namen und öffentliche HTTPS-Ziele akzeptieren.
-    if (!isAllowedApiKeyEnv(row.api_key_env)) continue;
     if (!isAllowedCustomBaseUrl(row.base_url)) continue;
-    const connected = Boolean(env[row.api_key_env]);
+    const connected = Boolean(row.secret_id) || Boolean(row.api_key_env && env[row.api_key_env]);
     const billing = normalizeBilling(row.billing_mode, "byok");
     const privacyTier = normalizeTier(row.privacy_tier);
     const modelIds = (row.models ?? []).map((model) => model.trim()).filter(Boolean);
@@ -243,7 +242,7 @@ export function buildProviderRegistry(
       displayName: row.display_name,
       kind: "openai-compatible",
       baseUrl: row.base_url,
-      apiKeyEnv: row.api_key_env,
+      apiKeyEnv: row.api_key_env ?? "",
       requiresKey: true,
       isConnected: connected,
       billingMode: billing,
