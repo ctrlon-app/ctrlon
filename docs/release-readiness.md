@@ -1,102 +1,112 @@
 # Release Readiness – CTRLON.APP
 
-Stand: 2026-12-23. Diese Checkliste trennt bestätigte lokale Befunde von
-extern offenen Punkten. Nichts in diesem Dokument wurde auf einer produktiven
-Datenbank oder Umgebung ausgeführt.
+Stand: 2026-12-24. Dieses Dokument trennt produktiv verifizierte Punkte von
+noch offenen Freigaben. Die produktive Datenbank und die bestehende Domain
+wurden aktualisiert. Ein vollständiger fachlicher End-to-End-Abnahmetest steht
+noch aus.
 
-## 1. Funktionsumfang (lokal)
+## 1. Funktionsumfang
 
-| Bereich | Umsetzung | Lokaler Stand |
-| --- | --- | --- |
-| Öffentliche Website | `/`, `/konzept`, `/funktionen`, `/beispiel`, `/kontakt`, `/login`, `/impressum`, `/datenschutz`, `not-found`, `error`, `robots`, `sitemap` | verifiziert |
-| Waitlist & Kontakt | `POST /api/waitlist`, `POST /api/contact`, Tabellen `waitlist`, `contact_messages` mit RLS | verifiziert |
-| Auth | Supabase Magic Link über `@supabase/ssr`, Schutz von `/app/*` und `/api/chat` über `src/proxy.ts` | verifiziert (Mailpit) |
-| Command Center | Kennzahlen, letzte Missionen, Läufe/Logs, Navigation zu allen Bereichen | verifiziert |
-| Mission Engine | Ziel → Plan → Bestätigung → Ausführung → Freigabe → Evaluation → Memory; Leases, Jobs, Retries, parallele Wellen | verifiziert |
-| Agenten & Modelle | Eingebaute und eigene Agenten (mit Version), Modellvergleich, Kostenübersicht | verifiziert |
-| Wissen & Memory | Wissensquellen, Suche, `.txt`/`.md`-Import im Formular, Mission Memory | verifiziert |
-| Vorlagen | Anlegen, Anwenden, Löschen; „Als Vorlage speichern“ aus Mission | verifiziert |
-| Benachrichtigungen | In-App-Hinweise bei Freigabe, Abschluss, Fehler; Header-Badge | verifiziert |
-| Suche & Status | Plattformsuche, Systemstatus mit Migrationsprüfung | verifiziert |
-| Einstellungen | Profil, Autonomiestufe, Regeln, Provider-Status, Organisationen, Kontoexport/-löschung | verifiziert |
-| Export & Feedback | `GET /api/missions/[id]/export?format=markdown\|json`, `POST /api/missions/[id]/feedback` | verifiziert |
+Die Anwendung enthält Website, Waitlist, Kontaktformular, Auth, Command Center,
+Mission Engine, Agenten, Modelle, Wissen/Memory, Vorlagen, Benachrichtigungen,
+Suche, Status, Einstellungen, Organisationen, Export und Feedback. Die
+ursprüngliche lokale Funktionsprüfung ist in den vorherigen Abschnitten der
+Git-Historie dokumentiert. Produktive API- und Datenbankprüfungen sind unten
+getrennt aufgeführt.
 
 ## 2. Sicherheit
 
-- **RLS**: auf allen Tabellen aktiv; `waitlist` und `contact_messages` sind von
-  `anon`/`authenticated` entzogen und nur über `service_role` erreichbar.
-- **Serverseitige Kostenregeln**: `CTRLON_COST_MODE=free_only`,
-  `CTRLON_ALLOW_PAID_FALLBACK=false`; `resolveEffectiveCostMode` erzwingt die
-  Obergrenze, `user_approved_paid` wird bei `free_only` abgelehnt (422).
-- **SSRF/DNS-Rebinding**: Custom-Provider werden über
-  `src/lib/ai/egress.ts` vor dem Aufruf aufgelöst und gegen private/reservierte
-  Netze geprüft; Redirects bei Custom-Providern sind verboten. Tests:
-  `tests/security-release.test.mjs`.
-- **Rate-Limiting**: DB-gestützt über RPC `ctrlon_rate_limit_hit`
-  (`rate_limit_buckets`), Namespaces `mutation`, `execution`,
-  `mission_mutation`, `chat`, `waitlist`, `contact`; In-Memory-Fallback, falls
-  Migration oder Admin-Client fehlen.
-- **Konto-Löschung**: `POST /api/account/delete` verlangt Bestätigung
-  `"DELETE"`, löscht den Auth-Benutzer; alle fachlichen Tabellen hängen per
-  `on delete cascade` an `auth.users`. Kontoexport unter
-  `GET /api/account/export`.
-- **Sicherheits-Header**: `next.config.ts` setzt `X-Content-Type-Options`,
-  `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `HSTS` und
-  `poweredByHeader: false`.
-- **Strukturiertes Logging**: `src/lib/server/log.ts` (JSON-Zeilen, Redaktion
-  sensibler Schlüssel), eingesetzt in Ausführungsjobs und Benachrichtigungen.
-- **Ehrliche Fehlerzustände**: fehlende Migrationen liefern 503 mit
-  `MIGRATION_REQUIRED_MESSAGE` statt 500; Modellverfügbarkeit wird nicht
-  erfunden (`no_model`-Pfad im E2E geprüft).
+- **Kostenobergrenze:** Produktion ist auf
+  `CTRLON_COST_MODE=free_only` und
+  `CTRLON_ALLOW_PAID_FALLBACK=false` konfiguriert. Der Gateway prüft
+  Kostenmodus und Freigabe jetzt vor Provider-Key- und Netzwerkprüfungen.
+- **SSRF/DNS-Rebinding:** Custom-Provider werden über
+  `src/lib/ai/egress.ts` geprüft; private/reservierte Ziele und Redirects
+  werden blockiert.
+- **RLS:** RLS ist auf allen 36 öffentlichen Tabellen aktiv. Waitlist und
+  Kontaktanfragen sind ausschließlich serverseitig über `service_role`
+  erreichbar. Die Mandanten-Policies für Missionen, Schritte und Agenten
+  wurden auf doppelte, teils widersprüchliche Regeln geprüft.
+- **Rate-Limiting:** Datenbankgestützt über `ctrlon_rate_limit_hit`;
+  Fallback bleibt vorhanden, falls Admin-Client oder Migration fehlen.
+- **Logging:** `src/lib/server/log.ts` redigiert sensible Schlüssel.
+- **Offener Security-Hinweis:** Supabase meldet weiterhin deaktivierten
+  Schutz gegen kompromittierte Passwörter. Die Einstellung konnte über die
+  verfügbare Projektverbindung nicht geändert werden.
+- **Bewusst verbleibende SECURITY DEFINER-Funktionen:** Vier Funktionen sind
+  für authentifizierte Nutzer aufrufbar. Die Definitionen wurden geprüft:
+  die Organisations-Helfer binden die Abfrage an `auth.uid()`; die
+  Mission-Job-Funktionen prüfen Anmeldung und Eigentümerschaft. Die
+  Supabase-Warnung bleibt bestehen und ist vor breiter Öffnung nochmals
+  gezielt zu prüfen.
 
-## 3. Datenbank & Migrationen
+## 3. Produktive Datenbank
 
-Alle Migrationen in `supabase/migrations/` sind ausschließlich lokal angewendet:
+Produktiv ist das Supabase-Projekt `ctrlon` (Region `eu-west-1`). Die
+Schemaerweiterungen wurden in versionierten Migrationen ausgeführt. Die
+Migrationen sind im Repository unter `supabase/migrations/` dokumentiert.
 
-1. `20261220000000_waitlist_table.sql`
-2. `20261221000000_waitlist_rls.sql`
-3. `20261221010000_missions_schema.sql`
-4. `20261222010000_ai_core.sql`
-5. `20261223000000_contact_messages.sql`
-6. `20261224000000_production_core.sql`
+Die vorhandene Datenstruktur wich von der aktuellen Anwendung ab. Deshalb
+wurde zuerst eine additive Kompatibilitätsschicht ergänzt:
+- bestehende Missionen behalten ihre IDs und Inhalte; Kontext und
+  Autonomiestufen werden auf die aktuellen Felder abgebildet;
+- bestehende Missionsschritte erhalten Eigentümer, Planversion und
+  Schritt-Reihenfolge; die ältere `position`-Spalte bleibt kompatibel;
+- Agenten und Profile erhalten die von der aktuellen Anwendung erwarteten
+  Felder;
+- ein Trigger befüllt die Legacy-Position bei neuen Schritten automatisch;
+- doppelte RLS-Policies und ein redundanter Index wurden entfernt.
 
-Regel: Bestehende Migrationen werden nicht umgeschrieben; künftige Änderungen
-kommen als neue idempotente Migration mit Zeitstempel > `20261224000000`.
+Nach den Änderungen blieben die produktiven Bestände erhalten:
 
-## 4. Prüfungen (lokal)
+| Tabelle | Datensätze |
+| --- | ---: |
+| missions | 7 |
+| mission_steps | 29 |
+| agents | 2 |
+| profiles | 2 |
+| waitlist | 3 |
+| mission_events | 44 |
+| mission_jobs | 10 |
 
-- `npm test` – Unit-/Regressionstests inkl. Egress, Autonomie, Budget, Logging
-- `npx tsc --noEmit`
-- `npm run lint`
-- `npm run build`
-- `tests/e2e-local.mjs` gegen lokalen Dev-Server mit lokaler Supabase-Instanz
+Alle 36 öffentlichen Tabellen haben RLS aktiviert. Ein transaktionaler
+Rollback-Smoke-Test für `ctrlon_save_plan` lief erfolgreich; die Testdaten
+wurden zurückgerollt.
 
-## 5. Extern noch nicht verbunden
+## 4. Produktive Anwendung und Prüfungen
 
-- Produktive Supabase-Instanz (Projekt-URL, Keys, produktive Migrationen)
-- Echte Provider-Schlüssel für freie Modelle (`APINEX_API_KEY`,
-  `AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`); lokal leer, daher nur
-  Tool-Schritte und ehrlicher `no_model`-Pfad verifiziert
-- Resend-Versand für Waitlist/Kontakt-Hinweise (lokal `RESEND_API_KEY` leer)
-- Domain/DNS, Monitoring, Backups, Error-Tracking
+- `https://www.ctrlon.app/api/status`: HTTP 200, Status `operational`,
+  keine fehlenden Tabellen.
+- `https://www.ctrlon.app/api/waitlist`: HTTP 200; aktueller Bestand 3.
+- `www.ctrlon.app` ist der Produktionshost; `ctrlon.app` leitet dorthin um.
+- Vercel-Produktionsdeployment ist dem Repository
+  `ctrlon-app/ctrlon`, Branch `main`, zugeordnet.
+- Lokale Sandbox-Prüfung auf dem aktuellen Code: 91/91 Tests bestanden,
+  TypeScript fehlerfrei, Produktionsbuild erfolgreich.
+- `npm audit`: nach Aktualisierung der Lockfile 0 bekannte Schwachstellen.
+- ESLint: 0 Fehler, 3 Warnungen zu ungenutzten `_userId`-Parametern.
+- Der Kontakt-Endpunkt liefert bei GET erwartungsgemäß 405. Ein erfolgreicher
+  produktiver POST mit echter Speicherung und E-Mail-Versand wurde aus
+  Vorsicht nicht ausgelöst.
 
-## 6. Produktiv nicht freigegeben
+## 5. Provider und Kosten
 
-- Anwenden der Migrationen auf eine produktive Datenbank
-- Deployment (Vercel o. ä.)
-- Echte E-Mails an Nutzer
-- Kostenpflichtige Modellaufrufe oder Paid-Fallbacks
-- Änderungen an den Rechtstexten (Impressum/Datenschutz)
+OpenRouter ist verbunden und stellt zwei Modelle bereit. APInex und Vercel AI
+Gateway sind nicht verbunden. Es wurde kein kostenpflichtiger Modellaufruf
+ausgelöst. Die Produktionsobergrenze bleibt `free_only`; Paid-Fallback ist
+deaktiviert.
 
-## 7. Offene Punkte vor Produktivstart
+## 6. Noch offen vor einer uneingeschränkten Freigabe
 
-1. Datenschutzerklärung um Kontaktformular, Missionen/Memory, Provider,
-   Audit/Nutzung und Aufbewahrung/Löschung ergänzen (Vorschlag:
-   `docs/datenschutz-aenderungen.md`), juristische Prüfung einholen.
-2. Produktive Migrationen nach separater Freigabe anwenden und
-   `GET /api/status` prüfen.
-3. Provider-Keys und Resend nur nach Freigabe setzen; danach echten
-   Modellaufruf- und Mailtest durchführen.
-4. Content-Security-Policy, Backups und Monitoring festlegen.
-5. E2E-/Rate-Limit-Buckets vor Produktivtests nicht aus lokalen Daten
-   übernehmen.
+1. Supabase-Einstellung „Leaked Password Protection“ aktivieren.
+2. Datenschutztexte um Kontaktformular, Missionen/Memory, Provider,
+   Audit/Nutzung sowie Aufbewahrung und Löschung ergänzen und rechtlich prüfen.
+3. Kontaktformular mit freigegebenem Testempfänger vollständig testen,
+   einschließlich Speicherung und optionalem Resend-Versand.
+4. Authentifizierten Missionen-End-to-End-Test durchführen: anlegen,
+   planen, bestätigen, ausführen, freigeben, evaluieren und exportieren.
+5. Backups, Monitoring und Error-Tracking verbindlich konfigurieren.
+6. Die drei ESLint-Warnungen bereinigen.
+
+Die Anwendung meldet technisch `operational`. Das ist kein Ersatz für die
+noch offenen fachlichen, rechtlichen und betrieblichen Abnahmen.
