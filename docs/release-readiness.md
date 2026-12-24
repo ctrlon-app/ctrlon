@@ -33,12 +33,12 @@ getrennt aufgeführt.
 - **Offener Security-Hinweis:** Supabase meldet weiterhin deaktivierten
   Schutz gegen kompromittierte Passwörter. Die Einstellung konnte über die
   verfügbare Projektverbindung nicht geändert werden.
-- **Bewusst verbleibende SECURITY DEFINER-Funktionen:** Vier Funktionen sind
-  für authentifizierte Nutzer aufrufbar. Die Definitionen wurden geprüft:
-  die Organisations-Helfer binden die Abfrage an `auth.uid()`; die
-  Mission-Job-Funktionen prüfen Anmeldung und Eigentümerschaft. Die
-  Supabase-Warnung bleibt bestehen und ist vor breiter Öffnung nochmals
-  gezielt zu prüfen.
+- **Bewusst verbleibende SECURITY DEFINER-Funktionen:** Zwei
+  Mission-Job-Funktionen bleiben für authentifizierte Nutzer aufrufbar.
+  Beide prüfen Anmeldung und Missionseigentümerschaft. Die
+  Organisations-Helfer liegen jetzt im nicht exponierten Schema `private`;
+  die öffentliche Admin-Prüfung ist ausschließlich für `service_role`
+  ausführbar und erhält die serverseitig verifizierte User-ID.
 
 ## 3. Produktive Datenbank
 
@@ -84,7 +84,7 @@ wurden zurückgerollt.
 - Lokale Sandbox-Prüfung auf dem aktuellen Code: 91/91 Tests bestanden,
   TypeScript fehlerfrei, Produktionsbuild erfolgreich.
 - `npm audit`: nach Aktualisierung der Lockfile 0 bekannte Schwachstellen.
-- ESLint: 0 Fehler, 3 Warnungen zu ungenutzten `_userId`-Parametern.
+- ESLint: 0 Fehler, 0 Warnungen.
 - Der Kontakt-Endpunkt liefert bei GET erwartungsgemäß 405. Ein erfolgreicher
   produktiver POST mit echter Speicherung und E-Mail-Versand wurde aus
   Vorsicht nicht ausgelöst.
