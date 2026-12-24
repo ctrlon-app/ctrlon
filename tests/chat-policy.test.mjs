@@ -14,6 +14,7 @@ function build(env, customRows = []) {
 test("chat-policy: free_only ignoriert kostenpflichtiges konfiguriertes Modell und nutzt freies Modell", () => {
   const env = {
     APINEX_API_KEY: "test-key",
+    CTRLON_APINEX_MODELS: "free/deepseek-v4.1-flash,free/glm-5.3-flash,free/qwen-3.8-max,free/kimi-k3",
     AI_GATEWAY_API_KEY: "test-gateway-key",
     CTRLON_CHAT_MODEL: "openai/gpt-4o-mini",
     CTRLON_COST_MODE: "free_only",
@@ -73,6 +74,7 @@ test("chat-policy: ungültiger Kostenmodus fällt sicher auf free_only zurück",
 test("chat-policy: konfiguriertes freies Modell wird bevorzugt", () => {
   const env = {
     APINEX_API_KEY: "test-key",
+    CTRLON_APINEX_MODELS: "free/deepseek-v4.1-flash,free/glm-5.3-flash,free/qwen-3.8-max,free/kimi-k3",
     OPENROUTER_API_KEY: "test-or-key",
     CTRLON_CHAT_MODEL: "free/kimi-k3",
   };
@@ -84,7 +86,7 @@ test("chat-policy: konfiguriertes freies Modell wird bevorzugt", () => {
 });
 
 test("chat-policy: ohne Konfiguration deterministische Auswahl nach Qualität", () => {
-  const env = { APINEX_API_KEY: "test-key" };
+  const env = { APINEX_API_KEY: "test-key", CTRLON_APINEX_MODELS: "free/deepseek-v4.1-flash,free/glm-5.3-flash,free/qwen-3.8-max,free/kimi-k3" };
   const { providers, catalog } = build(env);
   const selection = selectChatModel({ env, providers, catalog });
   assert.equal(selection.ok, true);
@@ -92,7 +94,7 @@ test("chat-policy: ohne Konfiguration deterministische Auswahl nach Qualität", 
 });
 
 test("chat-policy: billingMode=paid gilt nie als kostenfrei", () => {
-  const env = { APINEX_API_KEY: "test-key" };
+  const env = { APINEX_API_KEY: "test-key", CTRLON_APINEX_MODELS: "free/deepseek-v4.1-flash,free/glm-5.3-flash,free/qwen-3.8-max,free/kimi-k3" };
   const providers = [
     {
       key: "apinex",
@@ -129,7 +131,7 @@ test("chat-policy: billingMode=paid gilt nie als kostenfrei", () => {
 });
 
 test("chat-policy: EU-/Zero-Retention-Policy blockiert Standard-Provider", () => {
-  const env = { APINEX_API_KEY: "test-key" };
+  const env = { APINEX_API_KEY: "test-key", CTRLON_APINEX_MODELS: "free/deepseek-v4.1-flash,free/glm-5.3-flash,free/qwen-3.8-max,free/kimi-k3" };
   const { providers, catalog } = build(env);
   const blocked = selectChatModel({
     env,
@@ -142,6 +144,7 @@ test("chat-policy: EU-/Zero-Retention-Policy blockiert Standard-Provider", () =>
 
   const customEnv = {
     APINEX_API_KEY: "test-key",
+    CTRLON_APINEX_MODELS: "free/deepseek-v4.1-flash,free/glm-5.3-flash,free/qwen-3.8-max,free/kimi-k3",
     CTRLON_BYOK_EU_KEY: "test-eu-key",
   };
   const custom = build(customEnv, [
@@ -170,6 +173,7 @@ test("chat-policy: EU-/Zero-Retention-Policy blockiert Standard-Provider", () =>
 test("chat-policy: manipulierte Zusatzparameter im Input ändern die Modellwahl nicht", () => {
   const env = {
     APINEX_API_KEY: "test-key",
+    CTRLON_APINEX_MODELS: "free/deepseek-v4.1-flash,free/glm-5.3-flash,free/qwen-3.8-max,free/kimi-k3",
     AI_GATEWAY_API_KEY: "test-gateway-key",
   };
   const { providers, catalog } = build(env);
