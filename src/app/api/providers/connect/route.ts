@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getAuth, getAdminClient } from "@/lib/server/core";
+import { getAuth } from "@/lib/server/core";
 import { isAllowedCustomBaseUrl } from "@/lib/ai/providers";
 import { validateResolvedProviderHost } from "@/lib/ai/egress";
 
@@ -35,11 +35,6 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json({ error: "Provider-Daten sind ungültig." }, { status: 400 });
-  }
-
-  const admin = getAdminClient();
-  if (!admin) {
-    return Response.json({ error: "Sichere Provider-Verbindungen sind derzeit nicht verfügbar." }, { status: 503 });
   }
 
   try {
