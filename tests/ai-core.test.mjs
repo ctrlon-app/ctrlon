@@ -226,6 +226,22 @@ test("providers: Registry nutzt nur Env-Namen und Verbindungsstatus", () => {
   const model = customProvider.models[0];
   assert.equal(model.slug, "my_provider/model-a");
   assert.equal(getProviderForModel(custom, model)?.key, "my_provider");
+
+  const vaultProvider = buildProviderRegistry({}, [{
+    provider_key: "vault_provider",
+    display_name: "Vault Provider",
+    base_url: "https://example.test/v1",
+    api_key_env: null,
+    secret_id: "vault-secret-reference",
+    models: ["free/model-z"],
+    is_enabled: true,
+    billing_mode: "free",
+    privacy_tier: "standard",
+  }]).find((provider) => provider.key === "vault_provider");
+  assert.ok(vaultProvider);
+  assert.equal(vaultProvider.isConnected, true);
+  assert.equal(vaultProvider.apiKeyEnv, "");
+  assert.equal(vaultProvider.models[0].isAvailable, true);
 });
 
 test("catalog: Capabilities ergänzen, ohne Verbindungsstatus zu umgehen", () => {
