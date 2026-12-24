@@ -444,6 +444,37 @@ test("gateway: Kosten- und Freigaberegeln werden vor dem Aufruf durchgesetzt", a
   assert.equal(success.usage.inputTokens, 10);
   assert.match(capturedUrl, /\/chat\/completions$/);
   assert.equal(capturedAuth, "Bearer test-key");
+
+  const vaultConnection = buildProviderRegistry({}, [{
+    provider_key: "vault_free",
+    display_name: "Vault Free",
+    base_url: "https://example.test/v1",
+    api_key_env: null,
+    secret_id: "vault-secret-reference",
+    models: ["free/model-z"],
+    is_enabled: true,
+    billing_mode: "free",
+    privacy_tier: "standard",
+  }]).find((item) => item.key === "vault_free");
+  const vaultModel = vaultConnection.models[0];
+  let vaultAuth = "";
+  const vaultCall = await callModel({
+    provider: vaultConnection,
+    model: vaultModel,
+    apiKey: "vault-only-test-key",
+    system: "system",
+    userPrompt: "prompt",
+    costMode: "free_only",
+    fetchImpl: async (_url, init) => {
+      vaultAuth = init.headers.Authorization;
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "Vault response" } }],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  assert.equal(vaultCall.ok, true);
+  assert.equal(vaultAuth, "Bearer vault-only-test-key");
 });
 
 test("gateway: Server free_only sperrt kostenpflichtige Aufrufe trotz Aufrufer-Wunsch und Freigabe", async () => {
