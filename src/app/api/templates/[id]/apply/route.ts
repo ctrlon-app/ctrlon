@@ -90,6 +90,8 @@ export async function POST(
     .from("missions")
     .insert({
       user_id: auth.user.id,
+      // Keep compatibility with the legacy production missions schema.
+      title: goal.trim().replace(/\s+/g, " ").slice(0, 180),
       goal,
       task_type: template.task_type,
       cost_mode: template.cost_mode,
