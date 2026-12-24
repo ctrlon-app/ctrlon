@@ -170,7 +170,7 @@ test("chat-model: nicht zulässige Provider-Konfiguration wird abgelehnt", () =>
 
 
 test("chat-model: Vault-backed custom provider uses injected server credential", async () => {
-  const { env, provider, model } = apinexSetup();
+  const { provider, model } = apinexSetup();
   const customProvider = { ...provider, key: "vault_provider", apiKeyEnv: "", isCustom: true };
   const customModel = { ...model, provider: "vault_provider", slug: `vault_provider/${model.modelId}` };
   let capturedAuth = "";
