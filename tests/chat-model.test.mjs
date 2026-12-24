@@ -5,7 +5,7 @@ import { createOpenAICompatibleChatModel } from "../src/lib/ai/openai-compatible
 import { buildProviderRegistry } from "../src/lib/ai/providers.ts";
 
 function apinexSetup() {
-  const env = { APINEX_API_KEY: "test-secret-key" };
+  const env = { APINEX_API_KEY: "test-secret-key", CTRLON_APINEX_MODELS: "free/test-model" };
   const providers = buildProviderRegistry(env);
   const provider = providers.find((item) => item.key === "apinex");
   const model = provider.models[0];
