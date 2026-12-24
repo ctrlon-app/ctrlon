@@ -51,7 +51,12 @@ function LoginForm() {
     setLoading(false);
 
     if (error) {
-      setError("Der Anmeldelink konnte nicht gesendet werden. Bitte prüfe deine E-Mail-Adresse und versuche es erneut.");
+      if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+        setError("Du hast gerade einen Anmeldelink angefordert. Bitte warte mindestens 60 Sekunden und versuche es dann erneut. Prüfe auch dein Postfach.");
+      } else {
+        console.error("MAGIC LINK REQUEST FAILED:", error.code ?? error.status ?? "unknown");
+        setError("Der Anmeldelink konnte gerade nicht angefordert werden. Bitte versuche es später erneut.");
+      }
       return;
     }
 
