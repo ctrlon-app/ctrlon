@@ -11,6 +11,8 @@ type FreeLLMModel = {
   kind?: unknown;
   context_tokens?: unknown;
   vision?: unknown;
+  url?: unknown;
+  model_url?: unknown;
 };
 
 type FreeLLMProvider = {
@@ -22,6 +24,9 @@ type FreeLLMProvider = {
   openai_base_url?: unknown;
   base_url?: unknown;
   key_help_url?: unknown;
+  url?: unknown;
+  website?: unknown;
+  docs_url?: unknown;
   signup_requirement?: unknown;
   rate_limit?: unknown;
   daily_limit?: unknown;
@@ -34,12 +39,25 @@ function safeText(value: unknown, max = 500): string | null {
   return normalized.length > 0 ? normalized.slice(0, max) : null;
 }
 
+function safeExternalUrl(value: unknown): string | null {
+  const candidate = safeText(value, 500);
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 function safeModel(model: FreeLLMModel) {
   const id = safeText(model.key) ?? safeText(model.id);
   if (!id || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(id)) return null;
   return {
     id,
     name: safeText(model.name, 160) ?? id,
+    url: safeExternalUrl(model.url) ?? safeExternalUrl(model.model_url),
     context_tokens:
       typeof model.context_tokens === "number" &&
       Number.isInteger(model.context_tokens) &&
@@ -80,7 +98,10 @@ function safeProvider(provider: FreeLLMProvider) {
     slug,
     name,
     base_url: baseUrl.replace(/\/$/, ""),
-    key_help_url: safeText(provider.key_help_url, 500),
+    key_help_url: safeExternalUrl(provider.key_help_url),
+    provider_page_url: safeExternalUrl(provider.url),
+    website_url: safeExternalUrl(provider.website),
+    api_docs_url: safeExternalUrl(provider.docs_url),
     signup_requirement: safeText(provider.signup_requirement, 100),
     rate_limit: safeText(provider.rate_limit, 300),
     daily_limit: safeText(provider.daily_limit, 300),
