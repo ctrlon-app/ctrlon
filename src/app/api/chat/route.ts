@@ -2,6 +2,7 @@ import { streamText, type UIMessage, convertToModelMessages } from "ai";
 import { z } from "zod";
 import { createDistributedRateLimiter, type RpcCapableClient } from "@/lib/rate-limit";
 import { getAdminClient } from "@/lib/server/core";
+import { getProviderSecret } from "@/lib/server/provider-secrets";
 import { createClient } from "@/lib/supabase/server";
 import { loadUserAIContext } from "@/lib/server/context";
 import { selectChatModel } from "@/lib/ai/chat-policy";
@@ -138,10 +139,23 @@ export async function POST(req: Request) {
         { status: selection.status }
       );
     }
+    const admin = getAdminClient();
+    const apiKey = selection.provider.isCustom
+      ? admin
+        ? await getProviderSecret(admin, user.id, selection.provider.key)
+        : null
+      : undefined;
+    if (selection.provider.isCustom && !apiKey) {
+      return Response.json(
+        { error: "Provider-Schlüssel ist nicht verfügbar.", code: "provider_not_connected" },
+        { status: 503 }
+      );
+    }
     model = createOpenAICompatibleChatModel({
       provider: selection.provider,
       model: selection.model,
       env: process.env,
+      apiKey: apiKey ?? undefined,
     });
   } catch {
     console.error("CHAT MODEL SELECTION ERROR");
