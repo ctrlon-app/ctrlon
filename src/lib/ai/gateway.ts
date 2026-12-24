@@ -71,6 +71,39 @@ export async function callModel(request: GatewayRequest): Promise<ModelCallResul
   const env = request.env ?? process.env;
   const fetchImpl = request.fetchImpl ?? fetch;
 
+  // Kosten- und Freigabegrenzen müssen vor Provider-/Key-Prüfungen greifen.
+  // So bleibt ein kostenpflichtiger Aufruf auch bei fehlender Provider-Konfiguration
+  // eindeutig gesperrt und erreicht niemals den Netzwerkpfad.
+  const free = isFreeModel(request.model);
+  const paid = !free || request.model.billingMode === "paid";
+  if (paid) {
+    const effectiveCostMode = resolveEffectiveCostMode(request.costMode, env);
+    if (effectiveCostMode === "free_only") {
+      return {
+        ok: false,
+        latencyMs: Date.now() - startedAt,
+        errorCode: "blocked",
+        error: "Kostenpflichtige Modellaufrufe sind im Modus free_only gesperrt.",
+      };
+    }
+    if (effectiveCostMode === "byok_only" && request.model.billingMode !== "byok") {
+      return {
+        ok: false,
+        latencyMs: Date.now() - startedAt,
+        errorCode: "blocked",
+        error: "Kostenpflichtiges Fremdmodell ist im Modus byok_only gesperrt.",
+      };
+    }
+    if (!request.hasExplicitApproval) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - startedAt,
+        errorCode: "approval_required",
+        error: "Kostenpflichtiger Modellaufruf benötigt eine ausdrückliche Freigabe.",
+      };
+    }
+  }
+
   if (request.provider.requiresKey && !isAllowedApiKeyEnv(request.provider.apiKeyEnv)) {
     return {
       ok: false,
@@ -125,38 +158,6 @@ export async function callModel(request: GatewayRequest): Promise<ModelCallResul
     };
   }
 
-  const free = isFreeModel(request.model);
-  const paid = !free || request.model.billingMode === "paid";
-
-  if (paid) {
-    // Server-Konfiguration (CTRLON_COST_MODE) ist verbindlich und kann durch
-    // einen Aufrufer nie auf einen weniger restriktiven Modus gelockert werden.
-    const effectiveCostMode = resolveEffectiveCostMode(request.costMode, env);
-    if (effectiveCostMode === "free_only") {
-      return {
-        ok: false,
-        latencyMs: Date.now() - startedAt,
-        errorCode: "blocked",
-        error: "Kostenpflichtige Modellaufrufe sind im Modus free_only gesperrt.",
-      };
-    }
-    if (effectiveCostMode === "byok_only" && request.model.billingMode !== "byok") {
-      return {
-        ok: false,
-        latencyMs: Date.now() - startedAt,
-        errorCode: "blocked",
-        error: "Kostenpflichtiges Fremdmodell ist im Modus byok_only gesperrt.",
-      };
-    }
-    if (!request.hasExplicitApproval) {
-      return {
-        ok: false,
-        latencyMs: Date.now() - startedAt,
-        errorCode: "approval_required",
-        error: "Kostenpflichtiger Modellaufruf benötigt eine ausdrückliche Freigabe.",
-      };
-    }
-  }
 
   const maxOutputTokens = Math.min(Math.max(request.maxOutputTokens ?? 1024, 1), 8192);
 
