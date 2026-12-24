@@ -30,7 +30,8 @@ create table if not exists public.waitlist (
   usage_type text check (
     usage_type is null or usage_type in ('privat', 'team', 'unternehmen')
   ),
-  interest jsonb not null default '[]'::jsonb,
+  interest text[] not null default '{}',
+  consent_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
 
