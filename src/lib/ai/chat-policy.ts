@@ -159,7 +159,7 @@ export function selectChatModel(input: ChatModelSelectionInput): ChatModelSelect
 
   const baseMessage =
     costMode === "free_only"
-      ? "Im Modus free_only ist kein kostenfreies Chat-Modell verbunden. Verbinde einen kostenfreien Provider (z. B. APInex) oder ändere den Kostenmodus bewusst."
+      ? "Im Modus free_only ist kein kostenfreies Chat-Modell verbunden. Verbinde einen verfügbaren kostenfreien Provider oder ändere den Kostenmodus bewusst."
       : "Es ist kein zulässiges Chat-Modell verbunden. Kostenpflichtige Modelle werden im Chat nicht ohne ausdrückliche Freigabe verwendet.";
 
   return {
