@@ -27,8 +27,10 @@ APINEX is one independent provider adapter. It is not the global router and must
 - Authenticated GET /api/providers/catalog reads the public Free-LLM catalog and returns only verified, OpenAI-compatible entries marked truly_free, with model and quota metadata. It is discovery only; it does not store keys or mark providers as connected.
 - OpenRouter and APINEX are independent OpenAI-compatible provider entries.
 - APINEX model IDs are configured explicitly with CTRLON_APINEX_MODELS; absent this setting, APINEX can be connected but contributes no selectable models.
-- User provider connection metadata currently stores an environment-variable name, not a per-user encrypted API credential. This is not sufficient for a self-service catalog of dozens of Free-LLM providers.
-- A secure next implementation stage must add tenant-scoped secret storage (prefer Supabase Vault or a reviewed envelope-encryption design), provider connection UI/API, catalog refresh/cache, model capability and billing metadata, and tests for tenant isolation, quota exhaustion, provider failure, and cost-policy enforcement.
+- User provider credentials are now stored in Supabase Vault. The `provider_connections` table stores only a Vault secret reference; direct authenticated INSERT/UPDATE/DELETE is revoked. Authenticated users can only save or delete their own provider through guarded RPC functions. Decrypted credentials are resolvable only by `service_role` and are passed to model calls server-side.
+- Settings now includes a Free-LLM provider picker. `POST /api/providers/connect` rechecks the live catalog, accepts only verified `truly_free` OpenAI-compatible providers, validates the HTTPS host, checks the API key against `/models`, and only then stores the credential. `DELETE /api/providers/[providerKey]` deletes both the connection and its Vault secret.
+- Chat and mission execution resolve custom provider credentials through a server-only helper. Secrets are not included in provider status responses or browser storage.
+- The current implementation deliberately supports only catalog-verified free providers. Provider quota exhaustion returns an error; it never triggers a paid fallback. Free catalog labels cannot guarantee that a provider will never charge outside its advertised free quota, so each provider's terms and quotas still need to be reviewed before connection.
 
 ## Non-negotiable safeguards
 
