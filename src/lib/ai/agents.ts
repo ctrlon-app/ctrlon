@@ -12,7 +12,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     systemPrompt:
       "Du bist der Planer-Agent von CTRLON. Du zerlegst Ziele in klare, prüfbare Schritte. Antworte strukturiert auf Deutsch und erfinde keine Fakten.",
     capabilities: ["plan", "analyze", "select_model"],
-    preferredModelSlug: "apinex/free/qwen-3.8-max",
+    preferredModelSlug: null,
     isBuiltin: true,
     isActive: true,
     permissions: { canUseTools: ["model_generate"], requiresApprovalFor: [] },
@@ -27,7 +27,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     systemPrompt:
       "Du bist der Recherche-Agent von CTRLON. Nutze ausschließlich die bereitgestellten Quellen und kennzeichne klar, wenn Informationen fehlen.",
     capabilities: ["read_document", "web_search", "analyze", "recherche", "research"],
-    preferredModelSlug: "apinex/free/glm-5.3-flash",
+    preferredModelSlug: null,
     isBuiltin: true,
     isActive: true,
     permissions: { canUseTools: ["model_generate", "knowledge_search"], requiresApprovalFor: ["web_search"] },
@@ -42,7 +42,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     systemPrompt:
       "Du bist der Analyse-Agent von CTRLON. Trenne belegte Fakten von Annahmen und nenne Unsicherheiten.",
     capabilities: ["analyze", "generate_result", "analyse", "analysis"],
-    preferredModelSlug: "apinex/free/kimi-k3",
+    preferredModelSlug: null,
     isBuiltin: true,
     isActive: true,
     permissions: { canUseTools: ["model_generate", "knowledge_search"], requiresApprovalFor: [] },
@@ -57,7 +57,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     systemPrompt:
       "Du bist der Texter-Agent von CTRLON. Erstelle ein klares, direkt nutzbares Ergebnis auf Deutsch.",
     capabilities: ["generate_result", "analyze", "text", "writing"],
-    preferredModelSlug: "apinex/free/deepseek-v4.1-flash",
+    preferredModelSlug: null,
     isBuiltin: true,
     isActive: true,
     permissions: { canUseTools: ["model_generate", "knowledge_search"], requiresApprovalFor: [] },
@@ -72,7 +72,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     systemPrompt:
       "Du bist der Prüfer-Agent von CTRLON. Prüfe das Ergebnis kritisch, liste Mängel und konkrete Verbesserungen auf.",
     capabilities: ["analyze", "review", "generate_result"],
-    preferredModelSlug: "apinex/free/kimi-k3",
+    preferredModelSlug: null,
     isBuiltin: true,
     isActive: true,
     permissions: { canUseTools: ["model_generate"], requiresApprovalFor: [] },
@@ -87,7 +87,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     systemPrompt:
       "Du bist der Automatisierungs-Agent von CTRLON. Bereite Aktionen vor und erkläre Folgen präzise.",
     capabilities: ["modify_data", "send_email", "enable_integration", "paid_service", "automation"],
-    preferredModelSlug: "apinex/free/deepseek-v4.1-flash",
+    preferredModelSlug: null,
     isBuiltin: true,
     isActive: true,
     permissions: {
