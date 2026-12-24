@@ -53,6 +53,7 @@ interface ProvidersResponse {
   privacy_requirement_active: boolean;
   providers: Array<{
     key: string;
+    is_custom?: boolean;
     display_name: string;
     kind: string;
     is_connected: boolean;
@@ -191,7 +192,7 @@ export default function SettingsPage() {
 
   const loadAll = useCallback(async () => {
     setError(null);
-    const [profileRes, policiesRes, providersRes, orgsRes] = await Promise.allSettled([
+    const [profileRes, policiesRes, providersRes, orgsRes, catalogRes] = await Promise.allSettled([
       fetch("/api/profile", { headers: { Accept: "application/json" } }),
       fetch("/api/policies", { headers: { Accept: "application/json" } }),
       fetch("/api/providers", { headers: { Accept: "application/json" } }),
@@ -234,17 +235,17 @@ export default function SettingsPage() {
       if (res.ok) setProviders(payload as ProvidersResponse);
     }
 
-    const catalogRes = arguments.length === 0 ? null : null;
-    void catalogRes;
     if (orgsRes.status === "fulfilled") {
       const res = orgsRes.value;
       const payload = await res.json().catch(() => null);
       if (res.ok) setOrganizations(payload?.organizations ?? []);
     }
 
-    const catalogResult = await fetch("/api/providers/catalog", { headers: { Accept: "application/json" } });
-    const catalogPayload = await catalogResult.json().catch(() => null);
-    if (catalogResult.ok) setFreeCatalog(catalogPayload as FreeCatalogResponse);
+    if (catalogRes.status === "fulfilled") {
+      const res = catalogRes.value;
+      const payload = await res.json().catch(() => null);
+      if (res.ok) setFreeCatalog(payload as FreeCatalogResponse);
+    }
   }, []);
 
   useEffect(() => {
