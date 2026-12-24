@@ -90,7 +90,7 @@ test("chat-policy: ohne Konfiguration deterministische Auswahl nach Qualität", 
   const { providers, catalog } = build(env);
   const selection = selectChatModel({ env, providers, catalog });
   assert.equal(selection.ok, true);
-  assert.equal(selection.model.slug, "apinex/free/qwen-3.8-max");
+  assert.equal(selection.model.slug, "apinex/free/deepseek-v4.1-flash");
 });
 
 test("chat-policy: billingMode=paid gilt nie als kostenfrei", () => {
