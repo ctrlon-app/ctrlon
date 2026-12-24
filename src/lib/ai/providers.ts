@@ -231,7 +231,9 @@ export function buildProviderRegistry(
     if (!row.is_enabled) continue;
     const key = row.provider_key;
     if (!key || providers.some((provider) => provider.key === key)) continue;
-    // Nur erlaubte Env-Namen und öffentliche HTTPS-Ziele akzeptieren.
+    // Vault-Verbindungen benötigen keinen Env-Namen. Legacy-Env-Verbindungen
+    // bleiben nur mit dem reservierten CTRLON_BYOK_-Präfix zulässig.
+    if (!row.secret_id && (!row.api_key_env || !isAllowedApiKeyEnv(row.api_key_env))) continue;
     if (!isAllowedCustomBaseUrl(row.base_url)) continue;
     const connected = Boolean(row.secret_id) || Boolean(row.api_key_env && env[row.api_key_env]);
     const billing = normalizeBilling(row.billing_mode, "byok");
