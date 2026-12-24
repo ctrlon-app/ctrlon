@@ -24,6 +24,7 @@ APINEX is one independent provider adapter. It is not the global router and must
 ## Current implementation boundary
 
 - CTRLON's internal routeModel chooses among connected model records.
+- Authenticated GET /api/providers/catalog reads the public Free-LLM catalog and returns only verified, OpenAI-compatible entries marked truly_free, with model and quota metadata. It is discovery only; it does not store keys or mark providers as connected.
 - OpenRouter and APINEX are independent OpenAI-compatible provider entries.
 - APINEX model IDs are configured explicitly with CTRLON_APINEX_MODELS; absent this setting, APINEX can be connected but contributes no selectable models.
 - User provider connection metadata currently stores an environment-variable name, not a per-user encrypted API credential. This is not sufficient for a self-service catalog of dozens of Free-LLM providers.
