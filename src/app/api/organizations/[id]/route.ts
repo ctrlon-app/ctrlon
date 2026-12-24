@@ -49,9 +49,9 @@ async function verifyOrgAccess(
 async function verifyOrgAdmin(
   admin: SupabaseClient,
   organizationId: string,
-  _userId: string
+  userId: string
 ): Promise<{ ok: boolean; error?: Response }> {
-  const { data, error } = await admin.rpc("ctrlon_is_org_admin", { org_id: organizationId });
+  const { data, error } = await admin.rpc("ctrlon_is_org_admin_for_user", { p_org_id: organizationId, p_user_id: userId });
   if (error) {
     console.error("ORG ADMIN CHECK ERROR", error.code ?? "unknown");
     return { ok: false, error: jsonError("Admin-Prüfung fehlgeschlagen.", 500) };
