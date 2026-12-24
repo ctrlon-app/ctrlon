@@ -153,7 +153,7 @@ test("providers: Registry nutzt nur Env-Namen und Verbindungsstatus", () => {
     true
   );
 
-  const withKeys = buildProviderRegistry({ APINEX_API_KEY: "secret-value" });
+  const withKeys = buildProviderRegistry({ APINEX_API_KEY: "secret-value", CTRLON_APINEX_MODELS: "free/test-model" });
   const apinex = withKeys.find((provider) => provider.key === "apinex");
   assert.equal(apinex.isConnected, true);
   assert.equal(apinex.apiKeyEnv, "APINEX_API_KEY");
@@ -356,7 +356,7 @@ test("providers: SSRF-Prüfung blockiert private und interne Ziele", async () =>
 });
 
 test("gateway: Kosten- und Freigaberegeln werden vor dem Aufruf durchgesetzt", async () => {
-  const providers = buildProviderRegistry({ APINEX_API_KEY: "k" });
+  const providers = buildProviderRegistry({ APINEX_API_KEY: "k", CTRLON_APINEX_MODELS: "free/test-model", CTRLON_APINEX_MODELS: "free/test-model" });
   const apinex = providers.find((provider) => provider.key === "apinex");
   const free = apinex.models[0];
 
@@ -431,7 +431,7 @@ test("gateway: Kosten- und Freigaberegeln werden vor dem Aufruf durchgesetzt", a
 });
 
 test("gateway: Server free_only sperrt kostenpflichtige Aufrufe trotz Aufrufer-Wunsch und Freigabe", async () => {
-  const providers = buildProviderRegistry({ APINEX_API_KEY: "k" });
+  const providers = buildProviderRegistry({ APINEX_API_KEY: "k", CTRLON_APINEX_MODELS: "free/test-model", CTRLON_APINEX_MODELS: "free/test-model" });
   const apinex = providers.find((provider) => provider.key === "apinex");
 
   for (const env of [
@@ -457,7 +457,7 @@ test("gateway: Server free_only sperrt kostenpflichtige Aufrufe trotz Aufrufer-W
 });
 
 test("gateway: überlange Prompts werden vor dem Aufruf abgelehnt", async () => {
-  const providers = buildProviderRegistry({ APINEX_API_KEY: "k" });
+  const providers = buildProviderRegistry({ APINEX_API_KEY: "k", CTRLON_APINEX_MODELS: "free/test-model", CTRLON_APINEX_MODELS: "free/test-model" });
   const apinex = providers.find((provider) => provider.key === "apinex");
   const free = apinex.models[0];
 
@@ -491,7 +491,7 @@ test("gateway: überlange Prompts werden vor dem Aufruf abgelehnt", async () => 
 });
 
 test("gateway: nicht zulässige Schlüsselnamen werden nie gelesen", async () => {
-  const providers = buildProviderRegistry({ APINEX_API_KEY: "k" });
+  const providers = buildProviderRegistry({ APINEX_API_KEY: "k", CTRLON_APINEX_MODELS: "free/test-model", CTRLON_APINEX_MODELS: "free/test-model" });
   const apinex = providers.find((provider) => provider.key === "apinex");
   const free = apinex.models[0];
   const evilProvider = {
