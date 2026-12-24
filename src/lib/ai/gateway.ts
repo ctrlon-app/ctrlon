@@ -21,6 +21,7 @@ export interface GatewayRequest {
   hasExplicitApproval?: boolean;
   fetchImpl?: typeof fetch;
   env?: EnvLike;
+  apiKey?: string;
 }
 
 function extractContent(payload: unknown): string | null {
@@ -104,7 +105,7 @@ export async function callModel(request: GatewayRequest): Promise<ModelCallResul
     }
   }
 
-  if (request.provider.requiresKey && !isAllowedApiKeyEnv(request.provider.apiKeyEnv)) {
+  if (request.provider.requiresKey && !request.provider.isCustom && !isAllowedApiKeyEnv(request.provider.apiKeyEnv)) {
     return {
       ok: false,
       latencyMs: Date.now() - startedAt,
@@ -137,15 +138,17 @@ export async function callModel(request: GatewayRequest): Promise<ModelCallResul
     }
   }
 
-  const apiKey = request.provider.requiresKey
-    ? env[request.provider.apiKeyEnv]
-    : undefined;
+  const apiKey = request.provider.isCustom
+    ? request.apiKey
+    : request.provider.requiresKey
+      ? env[request.provider.apiKeyEnv]
+      : undefined;
   if (request.provider.requiresKey && !apiKey) {
     return {
       ok: false,
       latencyMs: Date.now() - startedAt,
       errorCode: "not_configured",
-      error: `Provider "${request.provider.displayName}" ist nicht verbunden (${request.provider.apiKeyEnv} fehlt).`,
+      error: `Provider "${request.provider.displayName}" ist nicht verbunden.`,
     };
   }
 
