@@ -146,7 +146,8 @@ export interface CustomProviderRow {
   provider_key: string;
   display_name: string;
   base_url: string;
-  api_key_env: string;
+  api_key_env: string | null;
+  secret_id?: string | null;
   models: string[] | null;
   is_enabled: boolean;
   billing_mode: string | null;
