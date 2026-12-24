@@ -167,3 +167,29 @@ test("chat-model: nicht zulässige Provider-Konfiguration wird abgelehnt", () =>
     })
   );
 });
+
+
+test("chat-model: Vault-backed custom provider uses injected server credential", async () => {
+  const { env, provider, model } = apinexSetup();
+  const customProvider = { ...provider, key: "vault_provider", apiKeyEnv: "", isCustom: true };
+  const customModel = { ...model, provider: "vault_provider", slug: `vault_provider/${model.modelId}` };
+  let capturedAuth = "";
+  const chatModel = createOpenAICompatibleChatModel({
+    provider: customProvider,
+    model: customModel,
+    env: {},
+    apiKey: "vault-chat-test-key",
+    fetchImpl: async (_url, init) => {
+      capturedAuth = init.headers.Authorization;
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "Vault chat" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  const result = await chatModel.doGenerate({
+    prompt: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+  });
+  assert.equal(result.content[0].text, "Vault chat");
+  assert.equal(capturedAuth, "Bearer vault-chat-test-key");
+});
