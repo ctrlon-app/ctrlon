@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { inputBase, buttonBase, sectionBase, glow, liquid } from "@/lib/styles";
 
 export default function ContactForm() {
@@ -56,7 +55,7 @@ export default function ContactForm() {
   // Determine button text and disabled state
   const isLoading = state === "loading";
   const buttonDisabled = isLoading;
-  const buttonLabel = isLoading ? "Wird gesendet…" : "Nachricht senden";
+  const buttonLabel = isLoading ? "" : "Nachricht senden";
 
   if (state === "done") {
     return (
@@ -69,19 +68,27 @@ export default function ContactForm() {
     );
   }
 
-  // state is "idle" | "loading" | "error"
+  if (state === "loading") {
+    return (
+      <div
+        className={`${sectionBase.base} ${sectionBase.liquidAccent} flex items-center justify-center min-h-[400px]`}
+      >
+        <img
+          src={loadingGif}
+          alt="CTRLON Ladeanimation"
+          className="pointer-events-none max-w-64 w-full"
+        />
+        <p className="mt-4 text-violet-300 text-center">Bitte warten...</p>
+      </div>
+    );
+  }
+
+  // state is "idle" | "error"
   return (
     <form
       onSubmit={submit}
       className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
-      aria-busy={isLoading}
     >
-      {isLoading && (
-        <div className="mb-5 flex flex-col items-center gap-2" role="status" aria-live="polite">
-          <Image src={loadingGif} alt="" aria-hidden="true" width={640} height={360} unoptimized className="pointer-events-none h-auto w-full max-w-48" />
-          <span className="text-sm text-violet-200">Bitte warten…</span>
-        </div>
-      )}
       <div>
         <label
           htmlFor="contact-name"
