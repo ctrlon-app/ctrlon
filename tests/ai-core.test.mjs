@@ -595,3 +595,33 @@ test("task-spec: Prompt enthält Ziel, Wissen und vorherige Ergebnisse", () => {
   const prompt = buildUserPrompt(spec);
   assert.match(prompt, /Erwartete Ausgabe/);
 });
+
+/**
+ * Test: resolveModelBySlug with three scenarios
+ * 1. Reine Modell-ID (ohne Provider-Präfix)
+ * 2. Provider-Präfix im Slug
+ * 3. Unbekannte Modell-ID (soll null zurückgeben)
+ */
+test("catalog: resolveModelBySlug - Model-ID Abgleiche", () => {
+  const catalog = [
+    // Modell mit Provider-Präfix im Slug
+    { provider: "apinex", slug: "apinex/free/deepseek-v4.1-flash", modelId: "free/deepseek-v4.1-flash", displayName: "DeepSeek", isAvailable: true, billingMode: "free", strengths: ["general"], qualityScore: 0.8, contextLength: 128000 },
+    // weiteres Modell
+    { provider: "openrouter", slug: "openrouter/meta-llama/llama-3.3-70b-instruct:free", modelId: "meta-llama/llama-3.3-70b-instruct:free", displayName: "Llama 3.3", isAvailable: true, billingMode: "free", strengths: ["reasoning"], qualityScore: 0.75, contextLength: 64000 },
+  ];
+
+  // Szenario 1: Reine Modell-ID (free/deepseek-v4.1-flash)
+  // Soll das Modell mit Provider-Präfix "apinex/" finden
+  const result1 = resolveModelBySlug(catalog, "free/deepseek-v4.1-flash");
+  assert.notEqual(result1, null, "Szenario 1: Reine Modell-ID sollte Modell finden");
+  assert.equal(result1?.modelId, "free/deepseek-v4.1-flash", "Szenario 1: modelId sollte exakt matchen");
+
+  // Szenario 2: Provider-Präfix im Slug (apinex/free/deepseek-v4.1-flash)
+  const result2 = resolveModelBySlug(catalog, "apinex/free/deepseek-v4.1-flash");
+  assert.notEqual(result2, null, "Szenario 2: Provider-präfixierter Slug sollte Modell finden");
+  assert.equal(result2?.slug, "apinex/free/deepseek-v4.1-flash", "Szenario 2: Slug sollte exakt matchen");
+
+  // Szenario 3: Unbekannte Modell-ID
+  const result3 = resolveModelBySlug(catalog, "nonexistent-model-v99");
+  assert.equal(result3, null, "Szenario 3: Unbekannte Modell-ID sollte null zurückgeben");
+});
