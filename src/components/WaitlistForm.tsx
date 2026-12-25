@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { inputBase, buttonBase, sectionBase, glow, liquid } from "@/lib/styles";
 
 const INTERESTS = ["KI-Modelle", "Agenten", "Wissen", "Workflows"];
 
@@ -62,21 +63,42 @@ export default function WaitlistForm() {
     }
   }
 
+  const input = `${inputBase.base} ${inputBase.focus} ${inputBase.placeholder}`;
+  const loadingGif = "/ctrlon-loader.gif";
+
+  // Determine button text and disabled state
+  const isLoading = state === "loading";
+  const buttonDisabled = isLoading;
+  const buttonLabel = isLoading ? "" : "Auf die Warteliste";
+
   if (state === "done") {
     return (
-      <p className="rounded-2xl border border-violet-400/40 bg-violet-500/10 p-6 text-center text-violet-200 shadow-[0_0_60px_rgba(139,92,246,0.25)]">
+      <p className={`${sectionBase.base} ${glow.soft}`}>
         {msg}
       </p>
     );
   }
 
-  const input =
-    "w-full rounded-xl border border-violet-300/15 bg-[#120d2e]/80 px-4 py-3 text-white placeholder:text-violet-200/40 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-500/30";
+  if (state === "loading") {
+    return (
+      <div
+        className={`${sectionBase.base} ${sectionBase.liquidAccent} flex items-center justify-center min-h-[400px]`}
+      >
+        <img
+          src={loadingGif}
+          alt="CTRLON Ladeanimation"
+          className="pointer-events-none max-w-64 w-full"
+        />
+        <p className="mt-4 text-violet-300 text-center">Bitte warten...</p>
+      </div>
+    );
+  }
 
+  // state is "idle" | "error"
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-4 rounded-2xl border border-violet-300/15 bg-white/[0.03] p-6 text-left shadow-[0_0_80px_rgba(139,92,246,0.18)] backdrop-blur sm:p-8"
+      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
     >
       {left !== null && (
         <p className="text-center text-sm font-medium text-violet-300">
@@ -119,10 +141,10 @@ export default function WaitlistForm() {
         </span>
       </label>
       <button
-        disabled={state === "loading"}
-        className="w-full rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 font-semibold text-white shadow-lg shadow-violet-500/30 transition hover:brightness-110 disabled:opacity-60"
+        disabled={buttonDisabled}
+        className={`${buttonBase.base} ${liquid.wave}`}
       >
-        {state === "loading" ? "Wird gesendet…" : "Auf die Warteliste"}
+        {buttonLabel}
       </button>
       {state === "error" && <p className="text-sm text-red-400">{msg}</p>}
     </form>

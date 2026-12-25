@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-
-const input =
-  "w-full rounded-xl border border-violet-300/20 bg-[#120d2e]/80 px-4 py-3 text-white outline-none transition placeholder:text-violet-200/40 focus:border-violet-400 focus:ring-2 focus:ring-violet-500/30";
+import { inputBase, buttonBase, sectionBase, glow, liquid } from "@/lib/styles";
 
 export default function ContactForm() {
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
@@ -51,26 +49,50 @@ export default function ContactForm() {
     }
   }
 
+  const input = `${inputBase.base} ${inputBase.focus} ${inputBase.placeholder}`;
+  const loadingGif = "/ctrlon-loader.gif";
+
+  // Determine button text and disabled state
+  const isLoading = state === "loading";
+  const buttonDisabled = isLoading;
+  const buttonLabel = isLoading ? "" : "Nachricht senden";
+
   if (state === "done") {
     return (
       <p
         role="status"
-        className="rounded-2xl border border-violet-400/40 bg-violet-500/10 p-6 text-center text-violet-200 shadow-[0_0_60px_rgba(139,92,246,0.25)]"
+        className={`${sectionBase.base} ${glow.soft}`}
       >
         {message}
       </p>
     );
   }
 
+  if (state === "loading") {
+    return (
+      <div
+        className={`${sectionBase.base} ${sectionBase.liquidAccent} flex items-center justify-center min-h-[400px]`}
+      >
+        <img
+          src={loadingGif}
+          alt="CTRLON Ladeanimation"
+          className="pointer-events-none max-w-64 w-full"
+        />
+        <p className="mt-4 text-violet-300 text-center">Bitte warten...</p>
+      </div>
+    );
+  }
+
+  // state is "idle" | "error"
   return (
     <form
       onSubmit={submit}
-      className="space-y-4 rounded-2xl border border-violet-300/15 bg-white/[0.03] p-6 text-left shadow-[0_0_80px_rgba(139,92,246,0.18)] backdrop-blur sm:p-8"
+      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
     >
       <div>
         <label
           htmlFor="contact-name"
-          className="mb-2 block text-xs font-medium uppercase tracking-wider text-violet-300/70"
+          className={inputBase.label}
         >
           Name
         </label>
@@ -88,7 +110,7 @@ export default function ContactForm() {
       <div>
         <label
           htmlFor="contact-email"
-          className="mb-2 block text-xs font-medium uppercase tracking-wider text-violet-300/70"
+          className={inputBase.label}
         >
           E-Mail-Adresse
         </label>
@@ -107,7 +129,7 @@ export default function ContactForm() {
       <div>
         <label
           htmlFor="contact-message"
-          className="mb-2 block text-xs font-medium uppercase tracking-wider text-violet-300/70"
+          className={inputBase.label}
         >
           Nachricht
         </label>
@@ -150,10 +172,10 @@ export default function ContactForm() {
 
       <button
         type="submit"
-        disabled={state === "loading"}
-        className="w-full rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 font-semibold text-white shadow-lg shadow-violet-500/30 transition hover:brightness-110 disabled:opacity-60"
+        disabled={buttonDisabled}
+        className={`${buttonBase.base} ${liquid.wave}`}
       >
-        {state === "loading" ? "Wird gesendet…" : "Nachricht senden"}
+        {buttonLabel}
       </button>
 
       {state === "error" && (
