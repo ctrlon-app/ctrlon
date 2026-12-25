@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { findProviderModelUrl } from "@/lib/ai/provider-links";
 import { useCallback, useEffect, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 
@@ -53,14 +54,19 @@ interface ProvidersResponse {
   privacy_requirement_active: boolean;
   providers: Array<{
     key: string;
+    is_custom?: boolean;
     display_name: string;
     kind: string;
     is_connected: boolean;
     billing_mode: string;
     privacy_tier: string;
     model_count: number;
+    website_url?: string | null;
+    provider_page_url?: string | null;
+    key_help_url?: string | null;
     models: Array<{
       slug: string;
+      url?: string | null;
       display_name: string;
       cost_input_per_1m_eur: number;
       cost_output_per_1m_eur: number;
@@ -73,6 +79,21 @@ interface ProvidersResponse {
   }>;
 }
 
+interface FreeCatalogProvider {
+  slug: string;
+  name: string;
+  base_url: string;
+  website_url: string | null;
+  provider_page_url: string | null;
+  key_help_url: string | null;
+  models: Array<{ id: string; name: string; url: string | null; context_tokens: number | null; vision: boolean | null }>;
+  rate_limit: string | null;
+  daily_limit: string | null;
+}
+interface FreeCatalogResponse {
+  providers: FreeCatalogProvider[];
+  provider_count: number;
+}
 interface Profile {
   display_name: string | null;
   company: string | null;
@@ -168,17 +189,25 @@ export default function SettingsPage() {
   const [requireSources, setRequireSources] = useState(false);
 
   const [providers, setProviders] = useState<ProvidersResponse | null>(null);
+  const [freeCatalog, setFreeCatalog] = useState<FreeCatalogResponse | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState("");
+  const [selectedModels, setSelectedModels] = useState<string[]>([]);
+  const [providerApiKey, setProviderApiKey] = useState("");
+  const [providerBusy, setProviderBusy] = useState(false);
+  const [providerLink, setProviderLink] = useState<{ title: string; url: string } | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadAll = useCallback(async () => {
     setError(null);
-    const [profileRes, policiesRes, providersRes, orgsRes] = await Promise.allSettled([
+    const [profileRes, policiesRes, providersRes, orgsRes, catalogRes] = await Promise.allSettled([
       fetch("/api/profile", { headers: { Accept: "application/json" } }),
       fetch("/api/policies", { headers: { Accept: "application/json" } }),
       fetch("/api/providers", { headers: { Accept: "application/json" } }),
       fetch("/api/organizations", { headers: { Accept: "application/json" } }),
+      fetch("/api/providers/catalog", { headers: { Accept: "application/json" } }),
     ]);
 
     if (profileRes.status === "fulfilled") {
@@ -220,6 +249,12 @@ export default function SettingsPage() {
       const res = orgsRes.value;
       const payload = await res.json().catch(() => null);
       if (res.ok) setOrganizations(payload?.organizations ?? []);
+    }
+
+    if (catalogRes.status === "fulfilled") {
+      const res = catalogRes.value;
+      const payload = await res.json().catch(() => null);
+      if (res.ok) setFreeCatalog(payload as FreeCatalogResponse);
     }
   }, []);
 
@@ -431,6 +466,77 @@ export default function SettingsPage() {
     }
   }
 
+  function openProviderLink(title: string, url?: string | null) {
+    if (!url) return;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password) return;
+      setProviderLink({ title, url: parsed.toString() });
+      setLinkCopied(false);
+    } catch {
+      setError("Der hinterlegte Anbieter-Link ist ungültig.");
+    }
+  }
+
+  async function copyProviderLink() {
+    if (!providerLink) return;
+    try {
+      await navigator.clipboard.writeText(providerLink.url);
+      setLinkCopied(true);
+    } catch {
+      setError("Der Link konnte nicht automatisch kopiert werden.");
+    }
+  }
+
+  async function handleConnectProvider(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selectedProvider || !providerApiKey || selectedModels.length === 0) {
+      setError("Bitte Provider, API-Schlüssel und mindestens ein Modell auswählen.");
+      return;
+    }
+    setProviderBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/providers/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider_key: selectedProvider,
+          api_key: providerApiKey,
+          models: selectedModels,
+        }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(payload?.error ?? "Provider konnte nicht verbunden werden.");
+      setProviderApiKey("");
+      setSelectedModels([]);
+      setNotice(`${payload.display_name} wurde sicher verbunden.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Provider konnte nicht verbunden werden.");
+    } finally {
+      setProviderBusy(false);
+    }
+  }
+
+  async function handleDisconnectProvider(providerKey: string) {
+    if (!window.confirm("Provider-Verbindung und gespeicherten API-Schlüssel wirklich entfernen?")) return;
+    setProviderBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/providers/${encodeURIComponent(providerKey)}`, { method: "DELETE" });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(payload?.error ?? "Provider konnte nicht getrennt werden.");
+      setNotice("Provider-Verbindung und gespeicherter Schlüssel wurden entfernt.");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Provider konnte nicht getrennt werden.");
+    } finally {
+      setProviderBusy(false);
+    }
+  }
+
   async function handleDeleteAccount(event: React.FormEvent) {
     event.preventDefault();
     if (deleteConfirm !== "DELETE") return;
@@ -638,7 +744,9 @@ export default function SettingsPage() {
                     </p>
                   </div>
                   <div className="space-y-3">
-                    {providers.providers.map((provider) => (
+                    {providers.providers.map((provider) => {
+                      const providerSource = freeCatalog?.providers.find((item) => item.slug === provider.key);
+                      return (
                       <details
                         key={provider.key}
                         className="rounded-xl border border-violet-300/10 bg-white/5 p-3"
@@ -648,32 +756,74 @@ export default function SettingsPage() {
                             <span className="font-medium">
                               {provider.display_name}
                             </span>
-                            <span className="text-xs text-white/50">
+                            <span className="flex items-center gap-2 text-xs text-white/50">
                               {provider.model_count} Modelle ·{" "}
-                              {provider.is_connected
-                                ? "Verbunden"
-                                : "Nicht verbunden"}
+                              {provider.is_connected ? "Verbunden" : "Nicht verbunden"}
+                              {provider.is_custom ? (
+                                <button type="button" disabled={providerBusy} onClick={(event) => { event.preventDefault(); event.stopPropagation(); void handleDisconnectProvider(provider.key); }} className="rounded-lg border border-red-300/20 px-2 py-1 text-red-200 hover:bg-red-500/10 disabled:opacity-40">Trennen</button>
+                              ) : null}
                             </span>
                           </span>
                         </summary>
-                        <ul className="mt-3 space-y-1 text-xs text-white/60">
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {providerSource?.website_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · Anbieterwebsite", providerSource.website_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">Anbieterwebsite öffnen</button> : null}
+                          {providerSource?.key_help_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · API-Key", providerSource.key_help_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1 text-xs text-violet-200 hover:bg-white/10">API-Key beziehen</button> : null}
+                          {providerSource?.provider_page_url ? <button type="button" onClick={() => openProviderLink(provider.display_name + " · Anbieterprofil", providerSource.provider_page_url)} className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-white/60 hover:bg-white/10">Anbieterprofil</button> : null}
+                        </div>
+                        <ul className="mt-3 space-y-2 text-xs text-white/60">
                           {provider.models.map((model) => (
-                            <li
-                              key={model.slug}
-                              className="flex flex-wrap items-center justify-between gap-2"
-                            >
-                              <span>{model.slug}</span>
-                              <span className="text-white/40">
-                                {model.is_available ? "verfügbar" : "nicht verfügbar"}{" "}
-                                · {model.cost_input_per_1m_eur} /{" "}
-                                {model.cost_output_per_1m_eur} € pro 1M ·{" "}
-                                {model.privacy_tier}
-                              </span>
+                            <li key={model.slug} className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2">
+                              <span>{model.display_name || model.slug}</span>
+                              <span className="text-white/40">{model.is_available ? "verfügbar" : "nicht verfügbar"} · {model.cost_input_per_1m_eur} / {model.cost_output_per_1m_eur} € pro 1M · {model.privacy_tier}</span>
+                              <button type="button" onClick={() => openProviderLink(model.display_name + " · Modellinformationen", findProviderModelUrl(providerSource?.models, model.slug) ?? providerSource?.provider_page_url ?? providerSource?.website_url ?? providerSource?.key_help_url)} className="rounded-lg border border-violet-300/20 px-2 py-1 text-xs text-violet-200 hover:bg-white/10">Modellinfos / API-Link</button>
                             </li>
                           ))}
                         </ul>
                       </details>
-                    ))}
+                      );
+                    })}
+                  </div>
+                  <div className="mt-5 border-t border-violet-300/15 pt-5">
+                    <h3 className="mb-2 text-sm font-semibold">Kostenfreien Provider verbinden</h3>
+                    <p className="mb-3 text-xs text-white/50">Aus dem verifizierten Free-LLM-Katalog. Dein Schlüssel wird verschlüsselt in Supabase Vault gespeichert und nie im Browser dauerhaft abgelegt.</p>
+                    <form onSubmit={handleConnectProvider} className="space-y-3">
+                      <label className="block text-xs text-white/70">
+                        Provider
+                        <select value={selectedProvider} onChange={(event) => { setSelectedProvider(event.target.value); setSelectedModels([]); }} className="mt-1 w-full rounded-xl border border-violet-300/20 bg-[#17102f] px-3 py-2 text-sm text-white">
+                          <option value="">Provider auswählen</option>
+                          {(freeCatalog?.providers ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+                        </select>
+                      </label>
+                      {selectedProvider && freeCatalog?.providers.find((item) => item.slug === selectedProvider) ? (() => {
+                        const item = freeCatalog.providers.find((provider) => provider.slug === selectedProvider)!;
+                        return (
+                          <>
+                            <div className="flex flex-wrap gap-2 rounded-xl border border-violet-300/15 bg-white/[0.03] p-3">
+                              {item.website_url ? <button type="button" onClick={() => openProviderLink(item.name + " · Anbieterwebsite", item.website_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1.5 text-xs text-violet-200 hover:bg-white/10">Website öffnen</button> : null}
+                              {item.key_help_url ? <button type="button" onClick={() => openProviderLink(item.name + " · API-Key", item.key_help_url)} className="rounded-lg border border-violet-300/20 px-2.5 py-1.5 text-xs text-violet-200 hover:bg-white/10">API-Key holen</button> : null}
+                              {item.provider_page_url ? <button type="button" onClick={() => openProviderLink(item.name + " · Anbieterprofil", item.provider_page_url)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/60 hover:bg-white/10">Anbieterprofil</button> : null}
+                            </div>
+                            <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-violet-300/15 p-3">
+                              {item.models.map((model) => (
+                                <div key={model.id} className="flex flex-wrap items-center justify-between gap-2">
+                                  <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-white/70">
+                                    <input type="checkbox" checked={selectedModels.includes(model.id)} onChange={(event) => setSelectedModels((current) => event.target.checked ? [...current, model.id] : current.filter((id) => id !== model.id))} />
+                                    <span>{model.name}</span>
+                                  </label>
+                                  <button type="button" onClick={() => openProviderLink(model.name + " · Modell/API-Link", model.url ?? item.provider_page_url ?? item.website_url ?? item.key_help_url)} className="rounded-lg border border-violet-300/20 px-2 py-1 text-[11px] text-violet-200 hover:bg-white/10">Modell-Link</button>
+                                </div>
+                              ))}
+                            </div>
+                          </>
+                        );
+                      })() : null}
+                      <label className="block text-xs text-white/70">
+                        API-Schlüssel
+                        <input type="password" autoComplete="new-password" value={providerApiKey} onChange={(event) => setProviderApiKey(event.target.value)} placeholder="Provider-API-Key" className="mt-1 w-full rounded-xl border border-violet-300/20 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-violet-400" />
+                      </label>
+                      <button type="submit" disabled={providerBusy || !selectedProvider || !providerApiKey || selectedModels.length === 0} className="rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{providerBusy ? "Prüft Verbindung…" : "Provider sicher verbinden"}</button>
+                      <p className="text-[11px] text-white/40">CTRLON prüft den Schlüssel am /models-Endpunkt. Nur bestätigte Modelle werden aktiviert. Im Kostenmodus free_only erfolgt kein kostenpflichtiger Fallback.</p>
+                    </form>
                   </div>
                 </>
               ) : (
@@ -958,6 +1108,22 @@ export default function SettingsPage() {
           </div>
         )}
       </section>
+      {providerLink ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={providerLink.title}>
+          <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-violet-300/30 bg-[#100b27] shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-3 sm:p-4">
+              <div className="min-w-0"><h2 className="truncate text-sm font-semibold text-white">{providerLink.title}</h2><p className="mt-1 truncate text-xs text-white/45">{providerLink.url}</p></div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void copyProviderLink()} className="rounded-lg border border-violet-300/25 px-3 py-2 text-xs text-violet-200 hover:bg-white/10">{linkCopied ? "Link kopiert" : "Link kopieren"}</button>
+                <a href={providerLink.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:bg-white/10">Extern öffnen</a>
+                <button type="button" onClick={() => setProviderLink(null)} className="rounded-lg bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20">Schließen</button>
+              </div>
+            </div>
+            <iframe src={providerLink.url} title={providerLink.title} className="min-h-0 flex-1 bg-white" referrerPolicy="no-referrer" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" />
+            <p className="border-t border-white/10 px-4 py-2 text-[11px] text-white/45">Falls der Anbieter das Einbetten blockiert, nutze „Extern öffnen“ oder „Link kopieren“.</p>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
