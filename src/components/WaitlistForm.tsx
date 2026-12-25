@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { inputBase, buttonBase, sectionBase, glow, liquid } from "@/lib/styles";
 
 const INTERESTS = ["KI-Modelle", "Agenten", "Wissen", "Workflows"];
@@ -69,7 +70,7 @@ export default function WaitlistForm() {
   // Determine button text and disabled state
   const isLoading = state === "loading";
   const buttonDisabled = isLoading;
-  const buttonLabel = isLoading ? "" : "Auf die Warteliste";
+  const buttonLabel = isLoading ? "Wird gesendet…" : "Auf die Warteliste";
 
   if (state === "done") {
     return (
@@ -79,27 +80,19 @@ export default function WaitlistForm() {
     );
   }
 
-  if (state === "loading") {
-    return (
-      <div
-        className={`${sectionBase.base} ${sectionBase.liquidAccent} flex items-center justify-center min-h-[400px]`}
-      >
-        <img
-          src={loadingGif}
-          alt="CTRLON Ladeanimation"
-          className="pointer-events-none max-w-64 w-full"
-        />
-        <p className="mt-4 text-violet-300 text-center">Bitte warten...</p>
-      </div>
-    );
-  }
-
-  // state is "idle" | "error"
+  // state is "idle" | "loading" | "error"
   return (
     <form
       onSubmit={onSubmit}
       className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
+      aria-busy={isLoading}
     >
+      {isLoading && (
+        <div className="mb-5 flex flex-col items-center gap-2" role="status" aria-live="polite">
+          <Image src={loadingGif} alt="" aria-hidden="true" width={640} height={360} unoptimized className="pointer-events-none h-auto w-full max-w-48" />
+          <span className="text-sm text-violet-200">Bitte warten…</span>
+        </div>
+      )}
       {left !== null && (
         <p className="text-center text-sm font-medium text-violet-300">
           Noch {left} von {limit} Founding-Member-Plätzen frei.
