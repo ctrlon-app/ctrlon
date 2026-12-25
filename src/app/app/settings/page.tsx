@@ -825,36 +825,7 @@ export default function SettingsPage() {
                       <p className="text-[11px] text-white/40">CTRLON prüft den Schlüssel am /models-Endpunkt. Nur bestätigte Modelle werden aktiviert. Im Kostenmodus free_only erfolgt kein kostenpflichtiger Fallback.</p>
                     </form>
                   </div>
-                  <div className="mt-5 border-t border-violet-300/15 pt-5">
-                    <h3 className="mb-2 text-sm font-semibold">Kostenfreien Provider verbinden</h3>
-                    <p className="mb-3 text-xs text-white/50">Aus dem verifizierten Free-LLM-Katalog. Dein Schlüssel wird verschlüsselt in Supabase Vault gespeichert und nie im Browser dauerhaft abgelegt.</p>
-                    <form onSubmit={handleConnectProvider} className="space-y-3">
-                      <label className="block text-xs text-white/70">
-                        Provider
-                        <select value={selectedProvider} onChange={(event) => { setSelectedProvider(event.target.value); setSelectedModels([]); }} className="mt-1 w-full rounded-xl border border-violet-300/20 bg-[#17102f] px-3 py-2 text-sm text-white">
-                          <option value="">Provider auswählen</option>
-                          {(freeCatalog?.providers ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-                        </select>
-                      </label>
-                      {selectedProvider && freeCatalog?.providers.find((item) => item.slug === selectedProvider) ? (
-                        <div className="max-h-44 space-y-2 overflow-y-auto rounded-xl border border-violet-300/15 p-3">
-                          {freeCatalog.providers.find((item) => item.slug === selectedProvider)!.models.map((model) => (
-                            <label key={model.id} className="flex items-center gap-2 text-xs text-white/70">
-                              <input type="checkbox" checked={selectedModels.includes(model.id)} onChange={(event) => setSelectedModels((current) => event.target.checked ? [...current, model.id] : current.filter((id) => id !== model.id))} />
-                              <span>{model.name}</span>
-                            </label>
-                          ))}
-                        </div>
-                      ) : null}
-                      <label className="block text-xs text-white/70">
-                        API-Schlüssel
-                        <input type="password" autoComplete="new-password" value={providerApiKey} onChange={(event) => setProviderApiKey(event.target.value)} placeholder="Provider-API-Key" className="mt-1 w-full rounded-xl border border-violet-300/20 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-violet-400" />
-                      </label>
-                      <button type="submit" disabled={providerBusy || !selectedProvider || !providerApiKey || selectedModels.length === 0} className="rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{providerBusy ? "Prüft Verbindung…" : "Provider sicher verbinden"}</button>
-                      <p className="text-[11px] text-white/40">CTRLON prüft den Schlüssel am /models-Endpunkt. Nur bestätigte Modelle werden aktiviert. Im Kostenmodus free_only erfolgt kein kostenpflichtiger Fallback.</p>
-                    </form>
-                  </div>
-                </>
+                                  </>
               ) : (
                 <p className="text-sm text-white/50">
                   Provider-Status nicht verfügbar.
@@ -1138,14 +1109,44 @@ export default function SettingsPage() {
         )}
       </section>
       {providerLink ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={providerLink.title}>
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={providerLink.title}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setProviderLink(null);
+              return;
+            }
+            if (event.key !== "Tab") return;
+            const controls = Array.from(
+              event.currentTarget.querySelectorAll<HTMLElement>(
+                'a[href], button:not([disabled]), iframe, input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+              ),
+            ).filter((element) => element.offsetParent !== null);
+            if (controls.length === 0) {
+              event.preventDefault();
+              return;
+            }
+            const first = controls[0];
+            const last = controls[controls.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }}
+        >
           <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-violet-300/30 bg-[#100b27] shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-3 sm:p-4">
               <div className="min-w-0"><h2 className="truncate text-sm font-semibold text-white">{providerLink.title}</h2><p className="mt-1 truncate text-xs text-white/45">{providerLink.url}</p></div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void copyProviderLink()} className="rounded-lg border border-violet-300/25 px-3 py-2 text-xs text-violet-200 hover:bg-white/10">{linkCopied ? "Link kopiert" : "Link kopieren"}</button>
                 <a href={providerLink.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:bg-white/10">Extern öffnen</a>
-                <button type="button" onClick={() => setProviderLink(null)} className="rounded-lg bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20">Schließen</button>
+                <button type="button" autoFocus onClick={() => setProviderLink(null)} className="rounded-lg bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20">Schließen</button>
               </div>
             </div>
             <iframe src={providerLink.url} title={providerLink.title} className="min-h-0 flex-1 bg-white" referrerPolicy="no-referrer" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" />

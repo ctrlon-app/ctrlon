@@ -73,7 +73,7 @@ export default function ContactForm() {
   return (
     <form
       onSubmit={submit}
-      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
+      className={`${sectionBase.base} ${sectionBase.liquidAccent} space-y-4`}
       aria-busy={isLoading}
     >
       {isLoading && (

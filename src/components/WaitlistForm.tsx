@@ -84,7 +84,7 @@ export default function WaitlistForm() {
   return (
     <form
       onSubmit={onSubmit}
-      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
+      className={`${sectionBase.base} ${sectionBase.liquidAccent} space-y-4`}
       aria-busy={isLoading}
     >
       {isLoading && (
