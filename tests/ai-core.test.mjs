@@ -11,6 +11,7 @@ import {
   resolveEffectiveCostMode,
 } from "../src/lib/ai/pricing.ts";
 import { buildProviderRegistry, getProviderForModel } from "../src/lib/ai/providers.ts";
+import { findProviderModelUrl } from "../src/lib/ai/provider-links.ts";
 import {
   flattenCatalog,
   getAvailableModels,
@@ -694,4 +695,12 @@ test("catalog: models-Eigenschaft deckt Katalog-Entitäten ab", () => {
   // ModelIds sollten eindeutig sein (keine Duplikate ohne Provider-Präfix)
   const uniqueModelIds = new Set(displayedModelIds);
   assert.equal(uniqueModelIds.size, displayedModelIds.length, "Alle modelIds sollten eindeutig sein");
+});
+
+
+test("provider links: resolves raw catalog IDs from provider-prefixed model slugs", () => {
+  const models = [{ id: "free/deepseek-v4.1-flash", url: "https://models.example/deepseek" }];
+  assert.equal(findProviderModelUrl(models, "free/deepseek-v4.1-flash"), "https://models.example/deepseek");
+  assert.equal(findProviderModelUrl(models, "apinex/free/deepseek-v4.1-flash"), "https://models.example/deepseek");
+  assert.equal(findProviderModelUrl(models, "openrouter/meta-llama/llama-3.3"), null);
 });
