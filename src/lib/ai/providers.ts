@@ -264,6 +264,12 @@ export function buildProviderRegistry(
     });
   }
 
+  // FreeLLM-Provider integrieren (Feature-Schalter über FREEllm_API_KEY)
+  const freellmProviders = integrateFreeLlmProviders(env, customRows);
+  if (freellmProviders.length > 0) {
+    providers.push(...freellmProviders);
+  }
+
   return providers;
 }
 
@@ -276,4 +282,51 @@ export function getProviderForModel(
 
 export function getConnectedProviderCount(providers: ProviderConfig[]): number {
   return providers.filter((provider) => provider.isConnected).length;
+}
+
+/**
+ * Integriert FreeLLM-Provider in die Provider-Registry.
+ * Wird aufgerufen innerhalb von buildProviderRegistry.
+ * FREEllm_API_KEY dient als Feature-Schalter für die Anzeige im UI,
+ * nicht als Provider-Authentifizierung (FreeLLM ist Katalog/Discovery).
+ */
+export function integrateFreeLlmProviders(
+  env: { [key: string]: string | undefined } = {},
+  customRows: CustomProviderRow[] = []
+): ProviderConfig[] {
+  // FREEllm_API_KEY als Feature-Schalter: Wenn gesetzt, werden FreeLLM-Modelle
+  // in der Provider-Registry als kostenlose Optionen verfügbar gemacht.
+  // Eine tatsächliche Authentifizierung am FreeLLM-Inferenz-Endpoint findet nicht statt -
+  // FreeLLM ist eine Katalog- und Discovery-Quelle. Der Katalog wird asynchron
+  // in loadUserAIContext geladen; hier geben wir einen Minimal-Provider zurück.
+  const freellmEnabled = env.FREEllm_API_KEY !== undefined && env.FREEllm_API_KEY !== "";
+
+  if (!freellmEnabled) {
+    return [];
+  }
+
+  // Minimaler FreeLLM-Provider-Config (kostenlose Modelle).
+  // Die eigentliche Katalog-Integration erfolgt asynchron in loadUserAIContext.
+  const freellmProvider: ProviderConfig = {
+    key: "freellm",
+    displayName: "FreeLLM",
+    kind: "openai-compatible",
+    baseUrl: "https://api.freellm.example/v1", // Platzhalter-Endpoint
+    apiKeyEnv: "FREEllm_API_KEY",
+    requiresKey: false, // Keine echte Authentifizierung - FreeLLM ist kostenloser Katalog
+    isConnected: true, // Wird im UI-Handler geprüft
+    billingMode: "free",
+    privacyTier: "standard",
+    isCustom: true,
+    models: [], // Wird später durch loadUserAIContext befüllt
+  };
+
+  // Prüfen, ob Key schon existiert (überschreiben nicht erlaubt)
+  const allProviders = buildProviderRegistry(env, customRows);
+  const existingKeys = new Set(allProviders.map((p) => p.key));
+  if (!existingKeys.has(freellmProvider.key)) {
+    return [freellmProvider];
+  }
+
+  return [];
 }
