@@ -200,8 +200,8 @@ export async function loadUserAIContext(
     loadActivePolicies(supabase, userId),
   ]);
 
-  // Provider-Registry aus Umgebung + nutzerspezifischen Verbindungenbauen
-  // FreeLLM-Provider werden automatisch integriert, wenn FREEllm_API_KEY gesetzt ist
+  // Provider-Registry aus Umgebung und nutzerspezifischen Verbindungen aufbauen.
+  // FreeLLM bleibt eine separate Discovery-Quelle über /api/providers/catalog.
   const providers = buildProviderRegistry(process.env, customProviders);
   const staticCatalog = flattenCatalog(providers);
   const catalog = mergeCatalogWithCapabilities(staticCatalog, capabilities);
