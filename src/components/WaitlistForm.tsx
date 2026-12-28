@@ -79,25 +79,12 @@ export default function WaitlistForm() {
     );
   }
 
-  if (state === "loading") {
-    return (
-      <div
-        className={`${sectionBase.base} ${sectionBase.liquidAccent} flex items-center justify-center min-h-[400px]`}
-      >
-        <img
-          src={loadingGif}
-          alt="CTRLON Ladeanimation"
-          className="pointer-events-none max-w-64 w-full"
-        />
-        <p className="mt-4 text-violet-300 text-center">Bitte warten...</p>
-      </div>
-    );
-  }
 
   // state is "idle" | "error"
   return (
     <form
       onSubmit={onSubmit}
+      aria-busy={isLoading}
       className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
     >
       {left !== null && (
@@ -144,7 +131,12 @@ export default function WaitlistForm() {
         disabled={buttonDisabled}
         className={`${buttonBase.base} ${liquid.wave}`}
       >
-        {buttonLabel}
+        {isLoading ? (
+          <span className="inline-flex items-center gap-3" role="status">
+            <img src={loadingGif} alt="" aria-hidden="true" className="h-8 w-8" />
+            Wird eingetragen...
+          </span>
+        ) : buttonLabel}
       </button>
       {state === "error" && <p className="text-sm text-red-400">{msg}</p>}
     </form>
