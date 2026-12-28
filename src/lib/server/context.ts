@@ -42,7 +42,7 @@ export async function loadProviderConnections(
 ): Promise<CustomProviderRow[]> {
   const { data, error } = await supabase
     .from("provider_connections")
-    .select("provider_key, display_name, base_url, api_key_env, models, is_enabled, billing_mode, privacy_tier")
+    .select("provider_key, display_name, base_url, api_key_env, secret_id, models, is_enabled, billing_mode, privacy_tier")
     .eq("user_id", userId);
 
   if (error) {
