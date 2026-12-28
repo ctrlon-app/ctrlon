@@ -22,25 +22,11 @@
     { "action": "subagent", "resource": "*", "effect": "deny" }
   ],
   "mcp": {
-    "timeout": {
-      "startup": 45000,
-      "catalog": 30000,
-      "execution": 600000
-    },
     "servers": {
       "colab-research": {
-        "type": "remote",
-        "url": "https://colaboratory.googleapis.com/mcp",
-        "headers": {
-          "x-goog-user-project": "{env:GOOGLE_CLOUD_PROJECT_ID}"
-        },
-        "oauth": {
-          "client_id": "{env:GOOGLE_MCP_CLIENT_ID}",
-          "client_secret": "{env:GOOGLE_MCP_CLIENT_SECRET}",
-          "scope": "https://www.googleapis.com/auth/colaboratory",
-          "callback_port": 19876,
-          "redirect_uri": "http://127.0.0.1:19876/callback"
-        }
+        "type": "local",
+        "command": ["uvx", "git+https://github.com/googlecolab/colab-mcp"],
+        "timeout": 600000
       }
     }
   },
