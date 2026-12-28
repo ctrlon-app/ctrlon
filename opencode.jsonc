@@ -22,12 +22,10 @@
     { "action": "subagent", "resource": "*", "effect": "deny" }
   ],
   "mcp": {
-    "servers": {
-      "colab-research": {
-        "type": "local",
-        "command": ["uvx", "git+https://github.com/googlecolab/colab-mcp"],
-        "timeout": 600000
-      }
+    "colab-research": {
+      "type": "local",
+      "command": ["uvx", "git+https://github.com/googlecolab/colab-mcp"],
+      "timeout": 600000
     }
   },
   "providers": {
