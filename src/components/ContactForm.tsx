@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { inputBase, buttonBase, sectionBase, glow, liquid } from "@/lib/styles";
 
 export default function ContactForm() {
@@ -163,8 +164,8 @@ export default function ContactForm() {
         className={`${buttonBase.base} ${liquid.wave}`}
       >
         {isLoading ? (
-          <span className="inline-flex items-center gap-3" role="status">
-            <img src={loadingGif} alt="" aria-hidden="true" className="h-8 w-8" />
+          <span className="inline-flex items-center gap-3" role="status" aria-live="polite">
+            <Image src={loadingGif} alt="" aria-hidden="true" width={32} height={32} unoptimized className="pointer-events-none h-8 w-8" />
             Wird gesendet...
           </span>
         ) : buttonLabel}
