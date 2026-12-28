@@ -56,7 +56,7 @@ export default function ContactForm() {
   // Determine button text and disabled state
   const isLoading = state === "loading";
   const buttonDisabled = isLoading;
-  const buttonLabel = isLoading ? "Wird gesendet…" : "Nachricht senden";
+  const buttonLabel = isLoading ? "" : "Nachricht senden";
 
   if (state === "done") {
     return (
@@ -69,19 +69,14 @@ export default function ContactForm() {
     );
   }
 
-  // state is "idle" | "loading" | "error"
+
+  // state is "idle" | "error"
   return (
     <form
       onSubmit={submit}
-      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
       aria-busy={isLoading}
+      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
     >
-      {isLoading && (
-        <div className="mb-5 flex flex-col items-center gap-2" role="status" aria-live="polite">
-          <Image src={loadingGif} alt="" aria-hidden="true" width={640} height={360} unoptimized className="pointer-events-none h-auto w-full max-w-48" />
-          <span className="text-sm text-violet-200">Bitte warten…</span>
-        </div>
-      )}
       <div>
         <label
           htmlFor="contact-name"
@@ -168,7 +163,12 @@ export default function ContactForm() {
         disabled={buttonDisabled}
         className={`${buttonBase.base} ${liquid.wave}`}
       >
-        {buttonLabel}
+        {isLoading ? (
+          <span className="inline-flex items-center gap-3" role="status" aria-live="polite">
+            <Image src={loadingGif} alt="" aria-hidden="true" width={32} height={32} unoptimized className="pointer-events-none h-8 w-8" />
+            Wird gesendet...
+          </span>
+        ) : buttonLabel}
       </button>
 
       {state === "error" && (

@@ -70,7 +70,7 @@ export default function WaitlistForm() {
   // Determine button text and disabled state
   const isLoading = state === "loading";
   const buttonDisabled = isLoading;
-  const buttonLabel = isLoading ? "Wird gesendet…" : "Auf die Warteliste";
+  const buttonLabel = isLoading ? "" : "Auf die Warteliste";
 
   if (state === "done") {
     return (
@@ -80,19 +80,14 @@ export default function WaitlistForm() {
     );
   }
 
-  // state is "idle" | "loading" | "error"
+
+  // state is "idle" | "error"
   return (
     <form
       onSubmit={onSubmit}
-      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
       aria-busy={isLoading}
+      className={`${sectionBase.base} ${sectionBase.liquidAccent}`}
     >
-      {isLoading && (
-        <div className="mb-5 flex flex-col items-center gap-2" role="status" aria-live="polite">
-          <Image src={loadingGif} alt="" aria-hidden="true" width={640} height={360} unoptimized className="pointer-events-none h-auto w-full max-w-48" />
-          <span className="text-sm text-violet-200">Bitte warten…</span>
-        </div>
-      )}
       {left !== null && (
         <p className="text-center text-sm font-medium text-violet-300">
           Noch {left} von {limit} Founding-Member-Plätzen frei.
@@ -137,7 +132,12 @@ export default function WaitlistForm() {
         disabled={buttonDisabled}
         className={`${buttonBase.base} ${liquid.wave}`}
       >
-        {buttonLabel}
+        {isLoading ? (
+          <span className="inline-flex items-center gap-3" role="status" aria-live="polite">
+            <Image src={loadingGif} alt="" aria-hidden="true" width={32} height={32} unoptimized className="pointer-events-none h-8 w-8" />
+            Wird eingetragen...
+          </span>
+        ) : buttonLabel}
       </button>
       {state === "error" && <p className="text-sm text-red-400">{msg}</p>}
     </form>

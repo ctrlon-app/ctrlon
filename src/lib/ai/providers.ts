@@ -264,6 +264,8 @@ export function buildProviderRegistry(
     });
   }
 
+  // FreeLLM wird ausschließlich über die separate, abgesicherte Katalog-API
+  // als Discovery-Quelle eingebunden. Es ist kein Inferenz-Provider.
   return providers;
 }
 
